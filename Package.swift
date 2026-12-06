@@ -4,14 +4,29 @@
 // adds the Apple-only media/AI layers (AVFoundation, Vision, Core ML, Foundation Models).
 import PackageDescription
 
+#if os(macOS)
+// Apple hosts (Xcode / GitHub macOS runners): add the Core ML image-generation stack and Apple media layer.
+let appleDependencies: [Package.Dependency] = [.package(url: "https://github.com/apple/ml-stable-diffusion.git", from: "1.1.0")]
+let appleProducts: [Product] = [.library(name: "JarvisApple", targets: ["JarvisApple"]), .executable(name: "photoreal-demo", targets: ["photoreal-demo"])]
+let appleTargets: [Target] = [
+    .target(name: "JarvisApple", dependencies: ["JarvisCore", .product(name: "StableDiffusion", package: "ml-stable-diffusion")], path: "Sources/JarvisApple"),
+    .executableTarget(name: "photoreal-demo", dependencies: ["JarvisApple", "JarvisCore"], path: "Sources/photoreal-demo"),
+]
+#else
+let appleDependencies: [Package.Dependency] = []
+let appleProducts: [Product] = []
+let appleTargets: [Target] = []
+#endif
+
 let package = Package(
     name: "JarvisStudios",
     platforms: [.iOS(.v17), .macOS(.v14)],
-    products: [
+    products: appleProducts + [
         .library(name: "JarvisCore", targets: ["JarvisCore"]),
         .executable(name: "jarvis-cli", targets: ["jarvis-cli"]),
     ],
-    targets: [
+    dependencies: appleDependencies,
+    targets: appleTargets + [
         .systemLibrary(name: "CSQLite", path: "Sources/CSQLite"),
         .target(
             name: "JarvisCore",

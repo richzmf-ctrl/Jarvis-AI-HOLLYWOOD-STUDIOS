@@ -13,7 +13,7 @@ public struct RGB: Codable, Equatable, Sendable {
     public func tinted(_ light: RGB) -> RGB { RGB(r * light.r, g * light.g, b * light.b) }
 }
 
-public struct Point2: Equatable, Sendable { public var x: Double, y: Double; public init(_ x: Double, _ y: Double) { self.x = x; self.y = y } }
+public struct Point2: Codable, Equatable, Sendable { public var x: Double, y: Double; public init(_ x: Double, _ y: Double) { self.x = x; self.y = y } }
 
 /// 2D affine transform (column-vector convention).
 public struct Affine: Sendable {

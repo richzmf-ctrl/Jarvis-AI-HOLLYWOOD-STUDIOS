@@ -1,0 +1,58 @@
+name: Photoreal actor test
+on:
+  workflow_dispatch:
+    inputs:
+      model_repo:
+        description: Hugging Face repo with compiled Core ML Stable Diffusion resources
+        default: apple/coreml-stable-diffusion-xl-base-ios
+      steps:
+        description: Diffusion steps
+        default: "20"
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "Sources/JarvisApple/**"
+      - "Sources/photoreal-demo/**"
+      - "Sources/JarvisCore/Animation/**"
+      - ".github/workflows/photoreal-test.yml"
+      - "scripts/ci/fetch-sd-model.py"
+permissions:
+  contents: read
+jobs:
+  photoreal:
+    runs-on: macos-latest
+    timeout-minutes: 180
+    env:
+      MODEL_REPO: ${{ github.event.inputs.model_repo || 'apple/coreml-stable-diffusion-xl-base-ios' }}
+      STEPS: ${{ github.event.inputs.steps || '20' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: bash scripts/ci/select-xcode.sh
+      - name: Cache model
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: sd-${{ env.MODEL_REPO }}-v1
+      - name: Fetch Core ML model (test asset, not bundled in the app)
+        run: |
+          python3 -m pip install --quiet --break-system-packages huggingface_hub || python3 -m pip install --quiet huggingface_hub
+          python3 scripts/ci/fetch-sd-model.py "$MODEL_REPO" models | tail -1 > model-path.txt
+          echo "RES=$(cat model-path.txt)" >> "$GITHUB_ENV"
+          cat models/manifest.txt
+      - name: Build photoreal-demo (release)
+        run: swift build -c release --product photoreal-demo 2>&1 | tee build.log | grep -E "error|warning: unre|Compiling|Build" | tail -40
+      - name: Run two-actor photoreal test
+        run: |
+          set -o pipefail
+          mkdir -p photoreal-output
+          .build/release/photoreal-demo --resources "$RES" --out photoreal-output --steps "$STEPS" 2>&1 | tee photoreal-output/run.log
+          cp models/manifest.txt photoreal-output/
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: photoreal-actor-test
+          path: |
+            photoreal-output
+            build.log

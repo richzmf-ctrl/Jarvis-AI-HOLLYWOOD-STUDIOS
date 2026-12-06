@@ -2,6 +2,7 @@ import AVFoundation
 
 /// Temp-dialogue / rehearsal voices using on-device system voices. Writes real audio files for the timeline.
 final class VoiceSynth: NSObject {
+    static let shared = VoiceSynth()
     private let synth = AVSpeechSynthesizer()
 
     func speak(_ text: String, rate: Float = 0.5, pitch: Float = 1.0) {

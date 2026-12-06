@@ -30,6 +30,8 @@ targets:
     dependencies:
       - package: JarvisCore
         product: JarvisCore
+      - package: JarvisCore
+        product: JarvisApple
     settings:
       base:
         PRODUCT_NAME: "ZMFHollywoodStudios"

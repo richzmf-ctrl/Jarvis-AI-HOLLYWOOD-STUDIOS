@@ -1,0 +1,9 @@
+.build/
+*.xcodeproj/xcuserdata/
+DerivedData/
+build/
+*.ipa
+.swiftpm/
+__pycache__/
+Companion/out/
+test-output/

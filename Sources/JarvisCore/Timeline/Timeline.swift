@@ -144,6 +144,7 @@ public final class TimelineEditor {
         var c = clip
         try mutate { t in
             let ti = try trackIndex(track, in: t)
+            c.sourceIn = t.snap(c.sourceIn); c.sourceOut = t.snap(c.sourceOut)   // frame-accurate edit points
             let lastEnd = t.tracks[ti].clips.map { $0.end }.max() ?? 0
             c.start = t.snap(max(0, lastEnd - (c.transitionIn?.duration ?? 0)))
             guard c.sourceOut > c.sourceIn else { throw TimelineError.invalidRange }
@@ -154,8 +155,8 @@ public final class TimelineEditor {
 
     public func insert(_ clip: Clip, to track: String) throws {
         try mutate { t in
-            guard clip.sourceOut > clip.sourceIn else { throw TimelineError.invalidRange }
-            var c = clip; c.start = t.snap(c.start)
+            var c = clip; c.start = t.snap(c.start); c.sourceIn = t.snap(c.sourceIn); c.sourceOut = t.snap(c.sourceOut)
+            guard c.sourceOut > c.sourceIn else { throw TimelineError.invalidRange }
             t.tracks[try trackIndex(track, in: t)].clips.append(c)
         }
     }
@@ -164,8 +165,8 @@ public final class TimelineEditor {
     public func rippleInsert(_ clip: Clip, to track: String) throws {
         try mutate { t in
             let ti = try trackIndex(track, in: t)
-            guard clip.sourceOut > clip.sourceIn else { throw TimelineError.invalidRange }
-            var c = clip; c.start = t.snap(c.start)
+            var c = clip; c.start = t.snap(c.start); c.sourceIn = t.snap(c.sourceIn); c.sourceOut = t.snap(c.sourceOut)
+            guard c.sourceOut > c.sourceIn else { throw TimelineError.invalidRange }
             for i in t.tracks[ti].clips.indices where t.tracks[ti].clips[i].start >= c.start - 1e-6 { t.tracks[ti].clips[i].start += c.duration }
             t.tracks[ti].clips.append(c)
         }
@@ -223,8 +224,31 @@ public final class TimelineEditor {
         try mutate { t in let (ti, ci) = try locate(clipID, in: t); t.tracks[ti].clips[ci].volume = min(2, max(0, volume)) }
     }
 
+    /// Sets the incoming transition. The clip (and everything after it on the track) ripples so the
+    /// transition overlaps the previous clip by exactly its duration — timeline length equals rendered length.
     public func setTransition(_ clipID: String, _ tr: Clip.Transition?) throws {
-        try mutate { t in let (ti, ci) = try locate(clipID, in: t); t.tracks[ti].clips[ci].transitionIn = tr }
+        try mutate { t in
+            let (ti, ci) = try locate(clipID, in: t)
+            let delta = (tr?.duration ?? 0) - (t.tracks[ti].clips[ci].transitionIn?.duration ?? 0)
+            let pivot = t.tracks[ti].clips[ci].start
+            t.tracks[ti].clips[ci].transitionIn = tr
+            let hasPrevious = t.tracks[ti].clips.contains { $0.id != clipID && $0.start < pivot - 1e-6 }
+            guard hasPrevious else { return }
+            for i in t.tracks[ti].clips.indices where t.tracks[ti].clips[i].start >= pivot - 1e-6 { t.tracks[ti].clips[i].start = t.snap(t.tracks[ti].clips[i].start - delta) }
+        }
+    }
+
+    /// Ripple-closes every gap on a track.
+    public func closeGaps(track: String) throws {
+        try mutate { t in
+            let ti = try trackIndex(track, in: t)
+            var cursor = 0.0
+            for i in t.tracks[ti].clips.indices.sorted(by: { t.tracks[ti].clips[$0].start < t.tracks[ti].clips[$1].start }) {
+                let overlap = t.tracks[ti].clips[i].transitionIn?.duration ?? 0
+                t.tracks[ti].clips[i].start = t.snap(max(0, cursor - (cursor > 0 ? overlap : 0)))
+                cursor = t.tracks[ti].clips[i].end
+            }
+        }
     }
 
     public func addEffect(_ clipID: String, _ e: ClipEffect) throws {
@@ -311,9 +335,13 @@ public struct ExportSettings: Codable, Equatable, Sendable {
     public static let supportedFrameRates: [Double] = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60]
 
     /// Honest labelling: if any source is smaller than the export size, the export is upscaled, not native.
-    public func nativeness(sourceHeights: [Int]) -> (isNative: Bool, label: String) {
+    /// Unknown source resolution is never reported as native.
+    public func nativeness(sourceHeights: [Int?]) -> (isNative: Bool, label: String) {
         let target = resolution.size.1
-        let minSource = sourceHeights.min() ?? target
+        if sourceHeights.isEmpty || sourceHeights.contains(where: { $0 == nil }) {
+            return (false, "\(resolution.rawValue) (source resolution not verified — not labelled native)")
+        }
+        let minSource = sourceHeights.compactMap { $0 }.min()!
         if minSource >= target { return (true, "Native \(resolution.rawValue)") }
         return (false, "\(resolution.rawValue) (upscaled from \(minSource)p — not native)")
     }

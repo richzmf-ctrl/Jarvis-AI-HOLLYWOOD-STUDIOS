@@ -29,6 +29,25 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(placed.start, ed.timeline.tracks[0].clips.filter { $0.id != placed.id }.map { $0.end }.max()! - 1, accuracy: 1e-9)
     }
 
+    func testTransitionsRippleSoTimelineLengthMatchesRender() throws {
+        let ed = TimelineEditor(Timeline(projectID: "p", name: "Cut"))
+        _ = try ed.append(Clip(assetID: "a", sourceIn: 0, sourceOut: 5, start: 0), to: "V1")
+        let b = try ed.append(Clip(assetID: "b", sourceIn: 0, sourceOut: 5, start: 0), to: "V1")
+        _ = try ed.append(Clip(assetID: "c", sourceIn: 0, sourceOut: 5, start: 0), to: "V1")
+        try ed.setTransition(b.id, .init(kind: .crossDissolve, duration: 1))
+        XCTAssertEqual(ed.timeline.duration, 14, accuracy: 1e-9)
+        try ed.trim(b.id, newIn: 1)          // opens a 1 s gap
+        try ed.closeGaps(track: "V1")
+        XCTAssertEqual(ed.timeline.duration, 13, accuracy: 1e-9)
+    }
+
+    func testNonFrameAlignedSourcesNeverOverlap() throws {
+        let ed = TimelineEditor(Timeline(projectID: "p", name: "Cut", frameRate: 24))
+        for d in [6.016, 5.983, 6.0417, 4.99] { _ = try ed.append(Clip(assetID: "x", sourceIn: 0.25, sourceOut: d - 0.25, start: 0), to: "V1") }
+        let clips = ed.timeline.tracks[0].clips
+        for (a, b) in zip(clips, clips.dropFirst()) { XCTAssertEqual(a.end, b.start, accuracy: 1e-9) }
+    }
+
     func testFirstCutUsesBestTakesInScriptOrder() throws {
         let scenes = [SceneRecord(projectID: "p", number: 2, heading: "B", intExt: .interior, location: "B", timeOfDay: "DAY", requiresLiveAction: true),
                       SceneRecord(projectID: "p", number: 1, heading: "A", intExt: .interior, location: "A", timeOfDay: "DAY", requiresLiveAction: true),
@@ -48,6 +67,7 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(ExportSettings(resolution: .uhd4k).nativeness(sourceHeights: [2160, 2160]).isNative, true)
         let up = ExportSettings(resolution: .uhd4k).nativeness(sourceHeights: [2160, 1080])
         XCTAssertFalse(up.isNative); XCTAssertTrue(up.label.contains("upscaled from 1080p"))
+        XCTAssertFalse(ExportSettings(resolution: .p1080).nativeness(sourceHeights: [1080, nil]).isNative, "unknown is never native")
     }
 
     func testRenderPackageEncodesSchema() throws {

@@ -65,8 +65,10 @@ public enum SynchronisedMotionTemplate {
 
         let scriptURL = contentDirectory.appendingPathComponent("screenplay.fountain")
         let scriptData = try Data(contentsOf: scriptURL)
-        try store.importSource(projectID: project.id, filename: "screenplay.fountain", format: "fountain",
-                               content: scriptData, extractedText: String(decoding: scriptData, as: UTF8.self))
+        let script = try store.importSource(projectID: project.id, filename: "screenplay.fountain", format: "fountain",
+                                            content: scriptData, extractedText: String(decoding: scriptData, as: UTF8.self))
+        var withScript = project; withScript.primaryScriptSourceID = script.id
+        try store.save(withScript)
 
         let docs: [(String, String, String)] = [
             ("adaptation-analysis", "Adaptation Analysis", "adaptation-analysis.md"), ("treatment", "Feature Film Treatment", "treatment.md"),
@@ -101,12 +103,12 @@ public enum SynchronisedMotionTemplate {
         let report = lock.check(adaptationText: try adaptationText(store, project.id))
         try store.save(ProductionDocument(projectID: project.id, docType: "canon-report", title: "Canon Preservation Report",
                                           body: report.markdown(title: title), generatedBy: "jarvis-rules"))
-        return Result(project: project, parent: parent, canonReport: report, rejectedProposals: rejected)
+        return Result(project: withScript, parent: parent, canonReport: report, rejectedProposals: rejected)
     }
 
     /// The text Canon Lock checks: the screenplay and treatment (the story itself — not analysis documents that quote examples).
     static func adaptationText(_ store: ProjectStore, _ p: String) throws -> String {
-        let script = try store.sourceDocuments(projectID: p).map { $0.extractedText }.joined(separator: "\n")
+        let script = try store.primaryScreenplay(projectID: p)?.extractedText ?? ""
         let treatment = try store.all(ProductionDocument.self, projectID: p).filter { $0.docType == "treatment" }.map { $0.body }.joined(separator: "\n")
         return script + "\n" + treatment
     }

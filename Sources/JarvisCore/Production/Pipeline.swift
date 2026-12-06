@@ -29,7 +29,7 @@ public final class ProductionPipeline {
     func steps(projectID p: String) -> [JobStep] {
         [
             JobStep("Import and analyse the selected script") { ctx in
-                guard let src = try self.store.sourceDocuments(projectID: p).last(where: { $0.format == "fountain" || FountainParser.parse($0.extractedText).sceneCount > 0 }) else {
+                guard let src = try self.store.primaryScreenplay(projectID: p) else {
                     return .needsUser("Import a screenplay (Fountain/TXT/DOCX/PDF) into the Writers' Room, then resume.")
                 }
                 let sp = FountainParser.parse(src.extractedText)
@@ -217,7 +217,11 @@ public final class ProductionPipeline {
                           let asset = assets.first(where: { $0.id == take.assetID }) else { continue }
                     let layer = assets.first { $0.tags.contains("costar") && $0.tags.contains(sh.id) }.flatMap { try? self.store.url(for: $0) }
                     let out = try composite(sh, asset, layer)
-                    let comp = try self.store.ingestFile(projectID: p, at: out, kind: .render, tags: ["composite", sh.id], derivedFrom: asset.id, moveInsteadOfCopy: true)
+                    var comp = try self.store.ingestFile(projectID: p, at: out, kind: .render, tags: ["composite", sh.id], derivedFrom: asset.id, moveInsteadOfCopy: true)
+                    if let probe = self.services.probe {
+                        let (d, w, h, f) = try probe(try self.store.url(for: comp))
+                        comp.durationSeconds = d; comp.width = w; comp.height = h; comp.frameRate = f; try self.store.save(comp)
+                    }
                     var t = take; t.notes += (t.notes.isEmpty ? "" : "\n") + "composite: \(comp.id)"; try self.store.save(t)
                     done.insert(sh.id); ctx.checkpoint["compositedShots"] = done.sorted().joined(separator: ","); try ctx.saveCheckpoint()
                 }

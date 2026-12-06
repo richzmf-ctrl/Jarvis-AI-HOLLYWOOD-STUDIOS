@@ -173,6 +173,34 @@ public enum BuiltinTools {
             return ["actorID": .string(act.id)]
         }
         try forge.registerNative(actor, provides: ["actor.profile"])
+        let adapt = NativeTool(id: "script.adaptPlan", summary: "Structural adaptation plan from imported source (acts ← chapters, runtime, canon verification)",
+                               inputs: ["projectID": "projectID"], outputs: ["documentID": "documentID", "acts": "actList"]) { a in
+            guard let p = a["projectID"]?.string, let project = try store.fetch(Project.self, id: p) else { throw SkillForgeError.missingInput("projectID") }
+            let mode = AdaptationMode(rawValue: a["mode"]?.string ?? "") ?? (project.format == .holidayFeature ? .christmasHoliday : .featureFilm)
+            guard let src = try store.sourceDocuments(projectID: p).last(where: { FountainParser.parse($0.extractedText).sceneCount == 0 }) else {
+                throw SkillForgeError.missingInput("an imported book or prose source (EPUB/PDF/DOCX/TXT)") }
+            let doc = try DocumentImporter().importDocument(filename: src.filename, data: src.content)
+            let runtime = Double(project.targetRuntimeMinutes.map { ($0.lowerBound + $0.upperBound) / 2 } ?? 100)
+            let planner = AdaptationPlanner()
+            let acts = planner.plan(chapters: doc.chapters, mode: mode, runtimeMinutes: runtime)
+            let names = try store.all(CharacterProfile.self, projectID: p).map { $0.name.capitalized }
+            let lock = CanonLock(elements: try store.all(CanonElement.self, projectID: p))
+            let verified = lock.verified(against: doc.text)
+            for e in verified { try store.save(e) }
+            var md = "# Adaptation Plan — \(mode.displayName)\n\nSource: \(src.filename) (immutable, sha256 \(src.sha256.prefix(12))…), \(doc.wordCount) words, \(doc.chapters.count) chapters. Target runtime \(Int(runtime)) min.\n\n"
+            for act in acts {
+                md += "## \(act.act) — \(String(format: "%.0f", act.targetMinutes)) min\n\n"
+                md += act.sourceChapters.isEmpty ? "_No source chapters map here: new material for this adaptation (creative addition)._\n\n" : "Source chapters: \(act.sourceChapters.joined(separator: ", "))\n\n"
+                let text = doc.chapters.filter { act.sourceChapters.contains($0.title) }.map { $0.text }.joined(separator: "\n")
+                if !text.isEmpty { md += "Extractive summary: " + planner.summarise(text, characterNames: names, maxSentences: 3) + "\n\n" }
+            }
+            md += "## Canon verification\n\n\(verified.filter { $0.verifiedAgainstSource }.count)/\(verified.count) locked canon elements found in this source.\n\n"
+            md += "_Screen-ready scene drafting from this plan uses the local language model when one is installed; this plan itself is deterministic._\n"
+            let d = ProductionDocument(projectID: p, docType: "adaptation-plan", title: "Adaptation Plan", body: md, generatedBy: "jarvis-rules")
+            try store.save(d)
+            return ["documentID": .string(d.id), "acts": .list(acts.map { .object(["act": .string($0.act), "chapters": .list($0.sourceChapters.map { .string($0) }), "minutes": .number($0.targetMinutes)]) })]
+        }
+        try forge.registerNative(adapt, provides: ["script.adaptPlan"])
         if let pipeline {
             let begin = NativeTool(id: "pipeline.beginProduction", summary: "JARVIS — BEGIN PRODUCTION (18-step job)",
                                    inputs: ["projectID": "projectID"], outputs: ["jobID": "jobID"]) { a in

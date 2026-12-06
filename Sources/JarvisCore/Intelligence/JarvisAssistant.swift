@@ -77,6 +77,12 @@ public final class JarvisAssistant: @unchecked Sendable {
             case .beginProduction:
                 let out = try forge.execute(capability: "pipeline.beginProduction", inputs: ["projectID": .string(p)])
                 if let id = out["jobID"]?.string { jobs.append(id); msg += " Started JARVIS — BEGIN PRODUCTION (job \(id))." }
+            case .adaptSource(let mode, _):
+                let out = try forge.execute(capability: "script.adaptPlan", inputs: ["projectID": .string(p), "mode": .string(mode.rawValue)])
+                let acts = out["acts"]?.list ?? []
+                msg += " Built a \(mode.displayName.lowercased()) plan with \(acts.count) acts (document \(out["documentID"]?.string ?? "")):"
+                for act in acts { if let o = act.object { msg += "\n• \(o["act"]?.string ?? ""): \(o["minutes"]?.description ?? "") min ← \(o["chapters"]?.list?.map { $0.description }.joined(separator: ", ").nilIfEmpty ?? "new material")" } }
+                msg += llm == nil ? "\nScene-by-scene drafting needs a local language model (none installed), so I stopped at the plan." : "\nReady to draft scenes with \(llm!.identifier)."
             case .assembleCut(let name, _):
                 let out = try forge.execute(capability: "timeline.assemble", inputs: ["projectID": .string(p), "name": .string(name)])
                 msg += " Assembled “\(name)” (timeline \(out["timelineID"]?.string ?? "?"))."
@@ -135,3 +141,5 @@ public final class JarvisAssistant: @unchecked Sendable {
         }
     }
 }
+
+extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }

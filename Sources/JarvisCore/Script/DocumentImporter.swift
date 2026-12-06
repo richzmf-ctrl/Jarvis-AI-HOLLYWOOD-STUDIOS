@@ -99,7 +99,8 @@ public struct DocumentImporter {
             let h = String(decoding: html, as: UTF8.self)
             let title = matches(#"<h[1-3][^>]*>[\s\S]*?</h[1-3]>"#, in: h).first.map { decodeEntities(stripTags($0)).trimmingCharacters(in: .whitespacesAndNewlines) }
                 ?? matches(#"<title>[\s\S]*?</title>"#, in: h).first.map { decodeEntities(stripTags($0)) } ?? idref
-            let body = htmlToText(h)
+            var body = htmlToText(h)
+            if body.hasPrefix(title) { body = String(body.dropFirst(title.count)).trimmingCharacters(in: .whitespacesAndNewlines) }
             if !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { chapters.append(.init(title: title, text: body)) }
         }
         guard !chapters.isEmpty else { throw ImportError.emptyDocument }

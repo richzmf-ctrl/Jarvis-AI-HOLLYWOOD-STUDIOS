@@ -29,7 +29,7 @@ public enum ProductionIntent: Equatable, Sendable {
     /// Capabilities (Skill Forge identifiers) this intent requires.
     public var requiredCapabilities: [String] {
         switch self {
-        case .adaptSource: return ["script.import", "script.adapt", "canon.check"]
+        case .adaptSource: return ["script.import", "script.adaptPlan", "canon.check"]
         case .importScript: return ["script.import"]
         case .breakdownScript: return ["script.breakdown"]
         case .generateShotList: return ["plan.shotlist"]

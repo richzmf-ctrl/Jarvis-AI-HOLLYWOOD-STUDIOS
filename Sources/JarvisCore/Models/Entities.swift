@@ -29,6 +29,7 @@ public struct Project: StoredRecord {
     public var logline: String
     public var targetRuntimeMinutes: ClosedRange<Int>?
     public var parentProjectID: String?      // e.g. Christmas adaptation derived from the TV adaptation
+    public var primaryScriptSourceID: String? // the screenplay the pipeline produces from (other imports never replace it silently)
     public var mode: ProductionMode
     public var ownerName: String
     public var productionCompany: String

@@ -155,6 +155,13 @@ public final class ProjectStore: @unchecked Sendable {
         }
     }
 
+    /// The production's designated screenplay, or the most recently imported screenplay if none is designated.
+    public func primaryScreenplay(projectID: String) throws -> SourceDocument? {
+        let docs = try sourceDocuments(projectID: projectID)
+        if let id = try fetch(Project.self, id: projectID)?.primaryScriptSourceID, let d = docs.first(where: { $0.id == id }) { return d }
+        return docs.last { $0.format == "fountain" || FountainParser.parse($0.extractedText).sceneCount > 0 }
+    }
+
     // MARK: Media assets
 
     /// Copies a file into the project's media folder and registers it (original is never modified).

@@ -149,6 +149,7 @@ public struct AdaptationPlanner {
         let sentences = text.replacingOccurrences(of: "\n", with: " ")
             .components(separatedBy: CharacterSet(charactersIn: ".!?")).map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { $0.count > 20 }
+            .reduce(into: [String]()) { acc, s in if !acc.contains(s) { acc.append(s) } }   // books repeat refrains; summaries shouldn't
         let scored = sentences.enumerated().map { (i, s) -> (Int, String, Int) in
             let score = characterNames.reduce(0) { $0 + (s.range(of: $1, options: .caseInsensitive) != nil ? 2 : 0) } + (i < 3 ? 1 : 0)
             return (i, s, score)

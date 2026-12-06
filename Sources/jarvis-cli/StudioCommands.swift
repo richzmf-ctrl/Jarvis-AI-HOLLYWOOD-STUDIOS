@@ -9,6 +9,39 @@ enum StudioCommands {
 
     static func handle(_ command: String, store: ProjectStore, queue: JobQueue, forge: SkillForge, gate: NetworkGate, services: MediaServices) throws -> Bool {
         switch command {
+        case "pack-build":
+            // Builds the starter world-template pack + catalog with real SHA-256s: jarvis-cli pack-build <repo-raw-base-url> <out-dir>
+            let base = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : ""
+            let out = URL(fileURLWithPath: CommandLine.arguments.count > 3 ? CommandLine.arguments[3] : "packs")
+            let specs: [(String, String, [String])] = [
+                ("Volcano Eruption", "Two explorers run across a desert canyon at sunset as an explosion erupts with fire and smoke", ["volcano", "eruption", "lava", "explosion"]),
+                ("Haunted Castle Night", "A lone hero walks toward a castle tower in a foggy forest at night with fireflies and magic", ["haunted", "castle", "ghost", "spooky"]),
+                ("Space Port", "Two pilots walk past a spaceship on an alien world at dawn with dust and an energy beam", ["space", "spaceship", "alien", "planet", "pilot"]),
+                ("Winter Village", "Two friends walk through a snowy village with houses and lamps at night as snow falls", ["winter", "village", "christmas", "holiday", "snow"]),
+                ("Beach Celebration", "Three friends dance on the beach at sunset by a campfire", ["beach", "party", "celebration", "summer"]),
+                ("Rooftop Duel", "Two rivals fight on a city rooftop at night in the rain with sparks", ["duel", "rooftop", "rivals", "showdown"]),
+            ]
+            let packID = "zmf-world-templates-core"
+            let dir = out.appendingPathComponent(packID)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            var files: [PackFile] = []
+            let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys, .prettyPrinted]
+            for (title, prompt, keys) in specs {
+                var r = WorldDirector.plan(prompt: prompt); r.title = title
+                r.notes = ["ZMF starter template"]
+                let t = WorldTemplate(id: title.lowercased().replacingOccurrences(of: " ", with: "-"), title: title, keywords: keys, recipe: r)
+                let data = try enc.encode(t)
+                let name = "\(t.id).json"
+                try data.write(to: dir.appendingPathComponent(name))
+                files.append(PackFile(path: name, url: base.isEmpty ? nil : "\(base)/\(packID)/\(name)", sha256: SHA256.hex(data), bytes: data.count, role: .worldTemplate))
+            }
+            let pack = CapabilityPack(id: packID, version: "1.0.0", title: "World Templates · Core", summary: "Six ready-made 3D worlds with cast, action, VFX and camera coverage.",
+                                      provides: specs.map { "world.template." + $0.0.lowercased().replacingOccurrences(of: " ", with: "-") }, license: "ZMF Hollywood Studios",
+                                      author: "ZMF Hollywood Studios", files: files)
+            let catalog = PackCatalog(schema: 1, packs: [pack], appUpdates: ["releases": "https://github.com/richzmf-ctrl/Jarvis-AI-HOLLYWOOD-STUDIOS/releases"])
+            try enc.encode(catalog).write(to: out.appendingPathComponent("catalog.json"))
+            print("Wrote \(files.count) templates and catalog.json to \(out.path)")
+            return true
         case "actor-demo":
             guard CompanionTTS.available() else { fail("espeak-ng not installed — the demo needs a local TTS voice") }
             let outPath = option("--out") ?? "actor-demo.mp4"

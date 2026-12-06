@@ -1,0 +1,215 @@
+{
+  "id" : "rooftop-duel",
+  "keywords" : [
+    "duel",
+    "rooftop",
+    "rivals",
+    "showdown"
+  ],
+  "recipe" : {
+    "actions" : [
+      {
+        "character" : 0,
+        "duration" : 2.4,
+        "start" : 0,
+        "to" : {
+          "x" : -0.9,
+          "z" : 2
+        },
+        "verb" : "walk"
+      },
+      {
+        "character" : 0,
+        "duration" : 9.6,
+        "start" : 2.4,
+        "verb" : "fight"
+      },
+      {
+        "character" : 1,
+        "duration" : 2.4,
+        "start" : 0,
+        "to" : {
+          "x" : 0.9,
+          "z" : 2
+        },
+        "verb" : "walk"
+      },
+      {
+        "character" : 1,
+        "duration" : 9.6,
+        "start" : 2.4,
+        "verb" : "fight"
+      }
+    ],
+    "camera" : [
+      {
+        "duration" : 3.3600000000000003,
+        "shot" : "establishing",
+        "start" : 0
+      },
+      {
+        "duration" : 5.04,
+        "shot" : "orbit",
+        "start" : 3.3600000000000003,
+        "target" : 0
+      },
+      {
+        "duration" : 3.5999999999999996,
+        "shot" : "overShoulder",
+        "start" : 8.399999999999999,
+        "target" : 0
+      }
+    ],
+    "characters" : [
+      {
+        "appearance" : {
+          "bottom" : {
+            "b" : 0.52,
+            "g" : 0.32,
+            "r" : 0.22
+          },
+          "build" : 1,
+          "eyes" : {
+            "b" : 0.08,
+            "g" : 0.1,
+            "r" : 0.15
+          },
+          "hair" : {
+            "b" : 0.08,
+            "g" : 0.1,
+            "r" : 0.15
+          },
+          "hairStyle" : "long",
+          "heightScale" : 1.0344384357126497,
+          "name" : "Nova",
+          "skin" : {
+            "b" : 0.45,
+            "g" : 0.62,
+            "r" : 0.78
+          },
+          "top" : {
+            "b" : 0.15,
+            "g" : 0.12,
+            "r" : 0.72
+          }
+        },
+        "heightM" : 1.75,
+        "name" : "Nova",
+        "start" : {
+          "x" : -1.1,
+          "z" : 6
+        }
+      },
+      {
+        "appearance" : {
+          "bottom" : {
+            "b" : 0.52,
+            "g" : 0.32,
+            "r" : 0.22
+          },
+          "build" : 1,
+          "eyes" : {
+            "b" : 0.08,
+            "g" : 0.1,
+            "r" : 0.15
+          },
+          "hair" : {
+            "b" : 0.07,
+            "g" : 0.07,
+            "r" : 0.08
+          },
+          "hairStyle" : "short",
+          "heightScale" : 0.9684216311625278,
+          "name" : "Kai",
+          "skin" : {
+            "b" : 0.25,
+            "g" : 0.37,
+            "r" : 0.55
+          },
+          "top" : {
+            "b" : 0.35,
+            "g" : 0.15,
+            "r" : 0.1
+          }
+        },
+        "heightM" : 1.75,
+        "name" : "Kai",
+        "start" : {
+          "x" : 1.1,
+          "z" : 6
+        }
+      }
+    ],
+    "duration" : 12,
+    "effects" : [
+      {
+        "at" : {
+          "x" : 0,
+          "z" : -4
+        },
+        "end" : 12,
+        "intensity" : 1,
+        "kind" : "sparks",
+        "start" : 0
+      },
+      {
+        "at" : {
+          "x" : 0,
+          "z" : 0
+        },
+        "end" : 12,
+        "intensity" : 1,
+        "kind" : "rain",
+        "start" : 0
+      }
+    ],
+    "notes" : [
+      "ZMF starter template"
+    ],
+    "props" : [
+      {
+        "center" : {
+          "x" : 0,
+          "z" : 0
+        },
+        "count" : 46,
+        "kind" : "building",
+        "radius" : 70
+      },
+      {
+        "center" : {
+          "x" : 0,
+          "z" : 0
+        },
+        "count" : 14,
+        "kind" : "lamp",
+        "radius" : 22
+      },
+      {
+        "center" : {
+          "x" : 0,
+          "z" : 0
+        },
+        "count" : 8,
+        "kind" : "car",
+        "radius" : 20
+      },
+      {
+        "center" : {
+          "x" : 0,
+          "z" : -14
+        },
+        "count" : 1,
+        "kind" : "bench",
+        "radius" : 18
+      }
+    ],
+    "seed" : 530662,
+    "terrain" : "city",
+    "time" : "night",
+    "title" : "Rooftop Duel",
+    "water" : false,
+    "weather" : "rain"
+  },
+  "title" : "Rooftop Duel"
+}

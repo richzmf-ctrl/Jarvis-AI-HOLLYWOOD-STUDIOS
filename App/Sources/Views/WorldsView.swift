@@ -64,7 +64,9 @@ struct WorldsView: View {
         let script = useScript
         Task {
             var r: WorldRecipe
-            if script { r = WorldDirector.plan(scene: text) }
+            if !script, let t = try? Packs.manager(model).template(for: text) {
+                r = t.recipe; r.notes = ["From installed template “\(t.title)”."]
+            } else if script { r = WorldDirector.plan(scene: text) }
             else { r = await WorldDirector.plan(prompt: text, cast: [], model: LocalModels.bestLanguageModel()) }
             r.sanitise()
             let w = WorldScene(recipe: r)

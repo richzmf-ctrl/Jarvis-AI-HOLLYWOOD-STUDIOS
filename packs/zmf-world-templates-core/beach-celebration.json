@@ -1,0 +1,242 @@
+{
+  "id" : "beach-celebration",
+  "keywords" : [
+    "beach",
+    "party",
+    "celebration",
+    "summer"
+  ],
+  "recipe" : {
+    "actions" : [
+      {
+        "character" : 0,
+        "duration" : 2.2,
+        "start" : 0,
+        "to" : {
+          "x" : -2.2,
+          "z" : 3
+        },
+        "verb" : "walk"
+      },
+      {
+        "character" : 0,
+        "duration" : 9.8,
+        "start" : 2.2,
+        "verb" : "dance"
+      },
+      {
+        "character" : 1,
+        "duration" : 2.2,
+        "start" : 0,
+        "to" : {
+          "x" : 0,
+          "z" : 3
+        },
+        "verb" : "walk"
+      },
+      {
+        "character" : 1,
+        "duration" : 9.8,
+        "start" : 2.2,
+        "verb" : "dance"
+      },
+      {
+        "character" : 2,
+        "duration" : 2.2,
+        "start" : 0,
+        "to" : {
+          "x" : 2.2,
+          "z" : 3
+        },
+        "verb" : "walk"
+      },
+      {
+        "character" : 2,
+        "duration" : 9.8,
+        "start" : 2.2,
+        "verb" : "dance"
+      }
+    ],
+    "camera" : [
+      {
+        "duration" : 3.3600000000000003,
+        "shot" : "establishing",
+        "start" : 0
+      },
+      {
+        "duration" : 5.04,
+        "shot" : "orbit",
+        "start" : 3.3600000000000003,
+        "target" : 0
+      },
+      {
+        "duration" : 3.5999999999999996,
+        "shot" : "overShoulder",
+        "start" : 8.399999999999999,
+        "target" : 0
+      }
+    ],
+    "characters" : [
+      {
+        "appearance" : {
+          "bottom" : {
+            "b" : 0.52,
+            "g" : 0.32,
+            "r" : 0.22
+          },
+          "build" : 1,
+          "eyes" : {
+            "b" : 0.08,
+            "g" : 0.1,
+            "r" : 0.15
+          },
+          "hair" : {
+            "b" : 0.08,
+            "g" : 0.1,
+            "r" : 0.15
+          },
+          "hairStyle" : "long",
+          "heightScale" : 1.0344384357126497,
+          "name" : "Nova",
+          "skin" : {
+            "b" : 0.45,
+            "g" : 0.62,
+            "r" : 0.78
+          },
+          "top" : {
+            "b" : 0.15,
+            "g" : 0.12,
+            "r" : 0.72
+          }
+        },
+        "heightM" : 1.75,
+        "name" : "Nova",
+        "start" : {
+          "x" : -2.2,
+          "z" : 6
+        }
+      },
+      {
+        "appearance" : {
+          "bottom" : {
+            "b" : 0.52,
+            "g" : 0.32,
+            "r" : 0.22
+          },
+          "build" : 1,
+          "eyes" : {
+            "b" : 0.08,
+            "g" : 0.1,
+            "r" : 0.15
+          },
+          "hair" : {
+            "b" : 0.07,
+            "g" : 0.07,
+            "r" : 0.08
+          },
+          "hairStyle" : "short",
+          "heightScale" : 0.9684216311625278,
+          "name" : "Kai",
+          "skin" : {
+            "b" : 0.25,
+            "g" : 0.37,
+            "r" : 0.55
+          },
+          "top" : {
+            "b" : 0.35,
+            "g" : 0.15,
+            "r" : 0.1
+          }
+        },
+        "heightM" : 1.75,
+        "name" : "Kai",
+        "start" : {
+          "x" : 0,
+          "z" : 6
+        }
+      },
+      {
+        "appearance" : {
+          "bottom" : {
+            "b" : 0.52,
+            "g" : 0.32,
+            "r" : 0.22
+          },
+          "build" : 1,
+          "eyes" : {
+            "b" : 0.35,
+            "g" : 0.55,
+            "r" : 0.25
+          },
+          "hair" : {
+            "b" : 0.1,
+            "g" : 0.25,
+            "r" : 0.7
+          },
+          "hairStyle" : "curly",
+          "heightScale" : 1.0005349767955427,
+          "name" : "Ari",
+          "skin" : {
+            "b" : 0.78,
+            "g" : 0.86,
+            "r" : 0.98
+          },
+          "top" : {
+            "b" : 0.25,
+            "g" : 0.45,
+            "r" : 0.12
+          }
+        },
+        "heightM" : 1.75,
+        "name" : "Ari",
+        "start" : {
+          "x" : 2.2,
+          "z" : 6
+        }
+      }
+    ],
+    "duration" : 12,
+    "effects" : [
+      {
+        "at" : {
+          "x" : 0,
+          "z" : 2
+        },
+        "end" : 12,
+        "intensity" : 1,
+        "kind" : "fire",
+        "start" : 0
+      }
+    ],
+    "notes" : [
+      "ZMF starter template"
+    ],
+    "props" : [
+      {
+        "center" : {
+          "x" : 0,
+          "z" : 0
+        },
+        "count" : 18,
+        "kind" : "rock",
+        "radius" : 40
+      },
+      {
+        "center" : {
+          "x" : 0,
+          "z" : 2
+        },
+        "count" : 1,
+        "kind" : "campfire",
+        "radius" : 2
+      }
+    ],
+    "seed" : 918975,
+    "terrain" : "beach",
+    "time" : "sunset",
+    "title" : "Beach Celebration",
+    "water" : true,
+    "weather" : "clear"
+  },
+  "title" : "Beach Celebration"
+}

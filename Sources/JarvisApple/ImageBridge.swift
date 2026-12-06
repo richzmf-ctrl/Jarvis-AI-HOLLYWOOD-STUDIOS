@@ -27,6 +27,18 @@ public enum ImageBridge {
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
     }
 
+    public static func cgImageWithAlpha(_ img: RGBAImage) -> CGImage {
+        var bytes = [UInt8](repeating: 0, count: img.width * img.height * 4)
+        for i in 0..<(img.width * img.height) {
+            let a = max(0, min(1, img.pixels[i * 4 + 3]))
+            for c in 0..<3 { bytes[i * 4 + c] = UInt8(max(0, min(255, (img.pixels[i * 4 + c] * a * 255).rounded()))) }
+            bytes[i * 4 + 3] = UInt8((a * 255).rounded())
+        }
+        let provider = CGDataProvider(data: Data(bytes) as CFData)!
+        return CGImage(width: img.width, height: img.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: img.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)!
+    }
+
     public static func load(_ url: URL) throws -> CGImage {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil), let cg = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
             throw NSError(domain: "ImageBridge", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot decode \(url.lastPathComponent)"])

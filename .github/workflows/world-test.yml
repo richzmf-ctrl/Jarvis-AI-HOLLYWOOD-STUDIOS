@@ -1,0 +1,36 @@
+name: 3D world render test
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "Sources/JarvisApple/**"
+      - "Sources/world-demo/**"
+      - "Sources/JarvisCore/World/**"
+      - ".github/workflows/world-test.yml"
+permissions:
+  contents: read
+jobs:
+  world:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: bash scripts/ci/select-xcode.sh
+      - name: Build world-demo (release)
+        run: |
+          set -o pipefail
+          swift build -c release --product world-demo 2>&1 | tee build.log | grep -E "error|Build" | tail -60
+      - name: Render three J.A.R.V.I.S. worlds
+        run: |
+          set -o pipefail
+          .build/release/world-demo --out world-output --width 1280 2>&1 | tee world-run.log
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: world-render-test
+          path: |
+            world-output
+            build.log

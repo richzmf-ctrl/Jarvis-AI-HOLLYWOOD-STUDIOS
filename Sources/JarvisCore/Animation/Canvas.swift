@@ -3,6 +3,7 @@ import Foundation
 public struct RGB: Codable, Equatable, Sendable {
     public var r: Float, g: Float, b: Float
     public init(_ r: Float, _ g: Float, _ b: Float) { self.r = r; self.g = g; self.b = b }
+    public init(hex: UInt32) { self.init(Float((hex >> 16) & 255) / 255, Float((hex >> 8) & 255) / 255, Float(hex & 255) / 255) }
     public init(hex: String) {
         let h = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         let v = UInt32(h, radix: 16) ?? 0

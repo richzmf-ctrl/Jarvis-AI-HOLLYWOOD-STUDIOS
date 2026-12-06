@@ -7,6 +7,7 @@ struct RootView: View {
             NavigationStack { JarvisView() }.tabItem { Label("JARVIS", systemImage: "circle.hexagongrid.circle") }
             NavigationStack { ProductionsView() }.tabItem { Label("Productions", systemImage: "film.stack") }
             NavigationStack { WritersRoomView() }.tabItem { Label("Writers' Room", systemImage: "text.book.closed") }
+            NavigationStack { WorldsView() }.tabItem { Label("Worlds", systemImage: "globe.americas") }
             NavigationStack { PhotorealActorsView() }.tabItem { Label("AI Actors", systemImage: "person.crop.square.filled.and.at.rectangle") }
             NavigationStack { DigitalActorsView() }.tabItem { Label("Digital Actors", systemImage: "person.crop.rectangle.stack") }
             NavigationStack { VirtualSetsView() }.tabItem { Label("Virtual Sets", systemImage: "building.columns") }

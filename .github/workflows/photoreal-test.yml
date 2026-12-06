@@ -11,9 +11,10 @@ on:
   push:
     branches: ["claude/**"]
     paths:
-      - "Sources/JarvisApple/**"
+      - "Sources/JarvisApple/PortraitGenerator.swift"
+      - "Sources/JarvisApple/FaceLandmarkDetector.swift"
       - "Sources/photoreal-demo/**"
-      - "Sources/JarvisCore/Animation/**"
+      - "Sources/JarvisCore/Animation/PhotorealPerformer.swift"
       - ".github/workflows/photoreal-test.yml"
       - "scripts/ci/fetch-sd-model.py"
 permissions:

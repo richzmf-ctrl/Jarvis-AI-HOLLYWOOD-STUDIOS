@@ -493,7 +493,7 @@ public final class WorldScene {
         guard let shot = recipe.camera.last(where: { $0.start <= t }) ?? recipe.camera.first else { return }
         let u = min(1, max(0, (t - shot.start) / shot.duration))
         let target: SCNVector3
-        var heading = 0.0, distance: Double
+        var heading = 0.0, distance = 6.0
         if let ti = shot.target, recipe.characters.indices.contains(ti) {
             let p = chor.pose(ti, at: t); target = Self.v(p.x, p.y + 1.25, p.z); heading = p.heading
         } else { target = centroid(t) }
@@ -518,6 +518,23 @@ public final class WorldScene {
             let o = chor.pose(other, at: t)
             let dx = tx - o.x, dz = tz - o.z, l = max(0.1, hypot(dx, dz))
             eye = (o.x - dx / l * 1.3 + dz / l * 0.55, o.y + 1.65, o.z - dz / l * 1.3 - dx / l * 0.55); distance = l + 1.3; fov = 32
+        }
+        // Line of sight: if scenery blocks the view, pull the camera in front of the first obstruction.
+        let from = Self.v(tx, ty, tz), to = Self.v(eye.0, eye.1, eye.2)
+        let hits = scene.rootNode.hitTestWithSegment(from: from, to: to, options: [SCNHitTestOption.searchMode.rawValue: SCNHitTestSearchMode.all.rawValue,
+                                                                                 SCNHitTestOption.backFaceCulling.rawValue: false, SCNHitTestOption.ignoreHiddenNodes.rawValue: true])
+        let total = hypot(hypot(eye.0 - tx, eye.1 - ty), eye.2 - tz)
+        var nearest = total
+        for h in hits {
+            if rigs.contains(where: { h.node.isDescendant(of: $0.root) }) || h.node.camera != nil { continue }
+            let p = h.worldCoordinates
+            let d = hypot(hypot(Double(p.x) - tx, Double(p.y) - ty), Double(p.z) - tz)
+            if d > 1.2 { nearest = min(nearest, d) }
+        }
+        if nearest < total - 0.01 {
+            let k = max(1.0, nearest - 0.6) / total
+            eye = (tx + (eye.0 - tx) * k, ty + (eye.1 - ty) * k, tz + (eye.2 - tz) * k)
+            distance = max(1.0, nearest - 0.6)
         }
         let ground = chor.terrain.height(eye.0, eye.2) + 0.4
         cameraNode.position = Self.v(eye.0, max(eye.1, ground), eye.2)
@@ -576,6 +593,16 @@ public final class WorldScene {
             progress(Double(i + 1) / Double(frames))
         }
         return try sink.finish(audio: SFXSynth.render(recipe))
+    }
+}
+#endif
+
+#if canImport(SceneKit)
+extension SCNNode {
+    func isDescendant(of ancestor: SCNNode) -> Bool {
+        var n: SCNNode? = self
+        while let c = n { if c === ancestor { return true }; n = c.parent }
+        return false
     }
 }
 #endif

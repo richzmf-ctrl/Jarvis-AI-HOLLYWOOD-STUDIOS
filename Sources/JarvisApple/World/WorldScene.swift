@@ -1,5 +1,10 @@
 #if canImport(SceneKit)
 import SceneKit
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 import Metal
 import QuartzCore
 import CoreGraphics
@@ -27,6 +32,14 @@ public final class WorldScene {
     }
 
     // MARK: helpers
+    #if canImport(UIKit)
+    typealias PlatformColor = UIColor
+    #else
+    typealias PlatformColor = NSColor
+    #endif
+    static func pcolor(_ hex: UInt32, _ a: CGFloat = 1) -> PlatformColor {
+        PlatformColor(red: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: a)
+    }
     static func color(_ c: RGB, _ a: CGFloat = 1) -> CGColor { CGColor(srgbRed: CGFloat(c.r), green: CGFloat(c.g), blue: CGFloat(c.b), alpha: a) }
     static func color(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
         CGColor(srgbRed: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: a)
@@ -342,41 +355,41 @@ public final class WorldScene {
         case .fire:
             p.birthRate = 260 * I; p.particleLifeSpan = 0.9; p.particleLifeSpanVariation = 0.3; p.emitterShape = SCNSphere(radius: 0.35)
             p.particleVelocity = 1.2; p.particleVelocityVariation = 0.6; p.acceleration = Self.v(0, 2.2, 0); p.particleSize = 0.45; p.particleSizeVariation = 0.2
-            p.particleColor = Self.color(0xFF7A1A); p.particleColorVariation = SCNVector4(0.06, 0.2, 0.2, 0)
+            p.particleColor = Self.pcolor(0xFF7A1A); p.particleColorVariation = SCNVector4(0.06, 0.2, 0.2, 0)
             p.propertyControllers = [.size: Self.ramp([1, 0.2]), .opacity: Self.ramp([0, 1, 0])]
         case .smoke:
             p.blendMode = .alpha; p.birthRate = 40 * I; p.particleLifeSpan = 5; p.emitterShape = SCNSphere(radius: 0.5); p.particleVelocity = 0.8
-            p.acceleration = Self.v(0.3, 0.9, 0); p.particleSize = 1.2; p.particleColor = Self.color(0x545454, 0.35)
+            p.acceleration = Self.v(0.3, 0.9, 0); p.particleSize = 1.2; p.particleColor = Self.pcolor(0x545454, 0.35)
             p.propertyControllers = [.size: Self.ramp([0.6, 2.6]), .opacity: Self.ramp([0, 0.5, 0])]
         case .rain:
             p.blendMode = .alpha; p.birthRate = 6000 * I; p.particleLifeSpan = 1.4; p.emitterShape = SCNBox(width: 40, height: 0.1, length: 40, chamferRadius: 0)
-            p.emittingDirection = Self.v(0, -1, 0); p.particleVelocity = 16; p.particleSize = 0.018; p.stretchFactor = 0.06; p.particleColor = Self.color(0xC9D6E3, 0.45)
+            p.emittingDirection = Self.v(0, -1, 0); p.particleVelocity = 16; p.particleSize = 0.018; p.stretchFactor = 0.06; p.particleColor = Self.pcolor(0xC9D6E3, 0.45)
         case .snow:
             p.blendMode = .alpha; p.birthRate = 1500 * I; p.particleLifeSpan = 9; p.emitterShape = SCNBox(width: 40, height: 0.1, length: 40, chamferRadius: 0)
-            p.emittingDirection = Self.v(0, -1, 0); p.particleVelocity = 1.3; p.particleVelocityVariation = 0.6; p.particleSize = 0.05; p.particleColor = Self.color(0xFFFFFF, 0.9)
+            p.emittingDirection = Self.v(0, -1, 0); p.particleVelocity = 1.3; p.particleVelocityVariation = 0.6; p.particleSize = 0.05; p.particleColor = Self.pcolor(0xFFFFFF, 0.9)
             p.acceleration = Self.v(0.3, 0, 0)
         case .sparks:
             p.isAffectedByGravity = true; p.birthRate = 160 * I; p.particleLifeSpan = 0.7; p.emitterShape = SCNSphere(radius: 0.1); p.spreadingAngle = 70
             p.emittingDirection = Self.v(0, 1, 0); p.particleVelocity = 4.5; p.particleVelocityVariation = 2; p.particleSize = 0.035; p.stretchFactor = 0.03
-            p.particleColor = Self.color(0xFFD27A)
+            p.particleColor = Self.pcolor(0xFFD27A)
         case .magic:
             p.birthRate = 220 * I; p.particleLifeSpan = 2; p.emitterShape = SCNTorus(ringRadius: 1, pipeRadius: 0.1); p.particleVelocity = 0.4; p.acceleration = Self.v(0, 0.6, 0)
-            p.particleSize = 0.09; p.particleColor = Self.color(0xB794F4); p.particleColorVariation = SCNVector4(0.25, 0.3, 0, 0); p.particleAngularVelocity = 180
+            p.particleSize = 0.09; p.particleColor = Self.pcolor(0xB794F4); p.particleColorVariation = SCNVector4(0.25, 0.3, 0, 0); p.particleAngularVelocity = 180
             p.propertyControllers = [.opacity: Self.ramp([0, 1, 0])]
         case .explosion:
             p.birthRate = 9000 * I; p.emissionDuration = 0.12; p.loops = false; p.particleLifeSpan = 1.3; p.particleLifeSpanVariation = 0.5
             p.emitterShape = SCNSphere(radius: 0.6); p.spreadingAngle = 180; p.particleVelocity = 9; p.particleVelocityVariation = 5; p.particleSize = 0.6
-            p.particleColor = Self.color(0xFF8A2A); p.particleColorVariation = SCNVector4(0.05, 0.3, 0.3, 0); p.dampingFactor = 2.5
+            p.particleColor = Self.pcolor(0xFF8A2A); p.particleColorVariation = SCNVector4(0.05, 0.3, 0.3, 0); p.dampingFactor = 2.5
             p.propertyControllers = [.size: Self.ramp([0.6, 2.2]), .opacity: Self.ramp([1, 0.6, 0])]
         case .fireflies:
             p.birthRate = 25 * I; p.particleLifeSpan = 6; p.emitterShape = SCNBox(width: 24, height: 3, length: 24, chamferRadius: 0); p.particleVelocity = 0.25
-            p.particleVelocityVariation = 0.25; p.particleSize = 0.05; p.particleColor = Self.color(0xD9F99D); p.propertyControllers = [.opacity: Self.ramp([0, 1, 0.2, 1, 0])]
+            p.particleVelocityVariation = 0.25; p.particleSize = 0.05; p.particleColor = Self.pcolor(0xD9F99D); p.propertyControllers = [.opacity: Self.ramp([0, 1, 0.2, 1, 0])]
         case .dust:
             p.blendMode = .alpha; p.birthRate = 60 * I; p.particleLifeSpan = 6; p.emitterShape = SCNBox(width: 30, height: 2, length: 30, chamferRadius: 0)
-            p.particleVelocity = 0.5; p.acceleration = Self.v(1.4, 0.1, 0); p.particleSize = 0.9; p.particleColor = Self.color(0xC2A27A, 0.18)
+            p.particleVelocity = 0.5; p.acceleration = Self.v(1.4, 0.1, 0); p.particleSize = 0.9; p.particleColor = Self.pcolor(0xC2A27A, 0.18)
         case .portal:
             p.birthRate = 400 * I; p.particleLifeSpan = 1.4; p.emitterShape = SCNTorus(ringRadius: 2.4, pipeRadius: 0.15); p.particleVelocity = 0.3
-            p.particleSize = 0.08; p.particleColor = Self.color(0x67E8F9); p.particleColorVariation = SCNVector4(0.15, 0.2, 0, 0)
+            p.particleSize = 0.08; p.particleColor = Self.pcolor(0x67E8F9); p.particleColorVariation = SCNVector4(0.15, 0.2, 0, 0)
             p.propertyControllers = [.opacity: Self.ramp([0, 1, 0])]
         case .lightning, .energyBeam:
             p.birthRate = 0

@@ -48,7 +48,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p photoreal-output
-          .build/release/photoreal-demo --resources "$RES" --out photoreal-output --steps "$STEPS" 2>&1 | tee photoreal-output/run.log
+          .build/release/photoreal-demo --resources "$RES" --out photoreal-output --steps "$STEPS" --attempts 1 2>&1 | tee photoreal-output/run.log
           cp models/manifest.txt photoreal-output/
       - name: Upload results
         if: always()

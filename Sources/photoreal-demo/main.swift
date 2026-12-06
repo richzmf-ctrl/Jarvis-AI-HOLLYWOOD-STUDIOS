@@ -5,6 +5,9 @@ import Foundation
 import CoreML
 import JarvisCore
 import JarvisApple
+import ImageIO
+import UniformTypeIdentifiers
+import CoreGraphics
 
 let args = CommandLine.arguments
 func arg(_ name: String) -> String? { args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
@@ -14,6 +17,19 @@ let steps = Int(arg("--steps") ?? "") ?? 25
 var report: [String: Any] = ["resources": res]
 
 func log(_ s: String) { print(s); fflush(stdout) }
+/// Prints image statistics and a small JPEG thumbnail (base64) to the log for remote inspection.
+func dumpThumbnail(_ img: CGImage, label: String) {
+    let r = ImageBridge.rgba(img, maxSide: 160)
+    var mean: [Float] = [0, 0, 0], n: Float = 0
+    for i in stride(from: 0, to: r.pixels.count, by: 4) { mean[0] += r.pixels[i]; mean[1] += r.pixels[i + 1]; mean[2] += r.pixels[i + 2]; n += 1 }
+    log("  \(label): \(img.width)x\(img.height) mean rgb \(mean.map { String(format: "%.2f", $0 / n) })")
+    let data = NSMutableData()
+    if let d = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) {
+        CGImageDestinationAddImage(d, ImageBridge.cgImage(r), [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
+        CGImageDestinationFinalize(d)
+        log("THUMB-BEGIN \(label)\n" + (data as Data).base64EncodedString() + "\nTHUMB-END")
+    }
+}
 func correlation(_ a: [Double], _ b: [Double]) -> Double {
     let n = Double(min(a.count, b.count)); guard n > 2 else { return 0 }
     let ma = a.prefix(Int(n)).reduce(0, +) / n, mb = b.prefix(Int(n)).reduce(0, +) / n
@@ -41,12 +57,13 @@ for (ci, c) in cast.enumerated() {
     let (prompt, negative) = PortraitPrompt.make(age: c.age, gender: c.gender, look: c.look, wardrobe: c.wardrobe, setting: "wood-panelled wedding reception hall")
     if let refusal = LikenessGuard.check(prompt) { fatalError(refusal) }
     var portrait: CGImage?, landmarks: FaceLandmarks?, seedUsed: UInt32 = 0, genSeconds = 0.0
-    for attempt in 0..<3 where landmarks == nil {
+    for attempt in 0..<(Int(arg("--attempts") ?? "") ?? 3) where landmarks == nil {
         let seed = UInt32(1000 + ci * 97 + attempt * 13)
         let g0 = Date()
         let img = try gen.generate(prompt: prompt, negative: negative, seed: seed, steps: steps) { s, n in if s % 5 == 0 { log("  \(c.name): step \(s)/\(n)") }; return true }
         genSeconds = Date().timeIntervalSince(g0)
         try ImageBridge.writePNG(img, to: out.appendingPathComponent("\(ci + 1)-\(c.name.replacingOccurrences(of: " ", with: "-"))-seed\(seed).png"))
+        dumpThumbnail(img, label: "\(c.name)-seed\(seed)")
         do { landmarks = try FaceLandmarkDetector.detect(img); portrait = img; seedUsed = seed } catch { log("  seed \(seed): \(error) — retrying") }
     }
     guard let portrait, let landmarks else { log("No usable face for \(c.name) after 3 attempts"); exit(1) }

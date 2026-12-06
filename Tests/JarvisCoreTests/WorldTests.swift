@@ -60,3 +60,33 @@ final class WorldTests: XCTestCase {
         XCTAssertLessThanOrEqual(a.samples.map { abs($0) }.max()!, 1)
     }
 }
+
+final class MotionCaptureTests: XCTestCase {
+    /// Person facing +z (left = +x). Arms raised sideways to horizontal, knees straight, then a deep squat.
+    func frame(armsUp: Bool, squat: Bool, facing: Double = 0) -> [CaptureJoint: Vec3] {
+        func rot(_ v: Vec3) -> Vec3 { Vec3(v.x * cos(facing) + v.z * sin(facing), v.y, -v.x * sin(facing) + v.z * cos(facing)) }
+        let hipY = squat ? 0.55 : 0.95
+        var f: [CaptureJoint: Vec3] = [.root: Vec3(0, hipY, 0), .neck: Vec3(0, hipY + 0.55, 0), .head: Vec3(0, hipY + 0.75, 0),
+                                       .leftHip: Vec3(0.1, hipY, 0), .rightHip: Vec3(-0.1, hipY, 0),
+                                       .leftAnkle: Vec3(0.1, 0.05, 0), .rightAnkle: Vec3(-0.1, 0.05, 0)]
+        f[.leftKnee] = squat ? Vec3(0.1, 0.45, 0.35) : Vec3(0.1, 0.5, 0); f[.rightKnee] = squat ? Vec3(-0.1, 0.45, 0.35) : Vec3(-0.1, 0.5, 0)
+        f[.leftShoulder] = Vec3(0.18, hipY + 0.5, 0); f[.rightShoulder] = Vec3(-0.18, hipY + 0.5, 0)
+        f[.leftElbow] = armsUp ? Vec3(0.46, hipY + 0.5, 0) : Vec3(0.18, hipY + 0.22, 0); f[.rightElbow] = armsUp ? Vec3(-0.46, hipY + 0.5, 0) : Vec3(-0.18, hipY + 0.22, 0)
+        f[.leftWrist] = armsUp ? Vec3(0.72, hipY + 0.5, 0) : Vec3(0.18, hipY - 0.04, 0); f[.rightWrist] = armsUp ? Vec3(-0.72, hipY + 0.5, 0) : Vec3(-0.18, hipY - 0.04, 0)
+        return f.mapValues(rot)
+    }
+
+    func testRetargetIsCameraIndependent() throws {
+        for facing in [0.0, 1.2, -2.5] {
+            let clip = MocapClip(fps: 1, frames: [frame(armsUp: false, squat: false, facing: facing), frame(armsUp: true, squat: true, facing: facing)], source: "test")
+            let stand = try XCTUnwrap(clip.pose(at: 0, legLength: 0.82)), up = try XCTUnwrap(clip.pose(at: 1, legLength: 0.82))
+            XCTAssertEqual(stand.joints[.lShoulder]!.roll, 0, accuracy: 0.05)
+            XCTAssertEqual(up.joints[.lShoulder]!.roll, .pi / 2, accuracy: 0.1, "left arm raised sideways (facing \(facing))")
+            XCTAssertEqual(up.joints[.rShoulder]!.roll, .pi / 2, accuracy: 0.1)
+            XCTAssertGreaterThan(up.joints[.lHip]!.pitch, 0.5, "thigh swings forward in a squat")
+            XCTAssertGreaterThan(up.joints[.lKnee]!.bend, 1.0)
+            XCTAssertLessThan(up.lift, -0.25)
+            XCTAssertEqual(stand.lift, 0, accuracy: 0.01)
+        }
+    }
+}

@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import SceneKit
 import AVKit
 import JarvisCore
@@ -28,6 +29,9 @@ struct WorldsView: View {
     @State private var rendering = false
     @State private var videoURL: URL?
     @State private var quality = 1
+    @State private var motionItem: PhotosPickerItem?
+    @State private var capture: MocapClip?
+    @State private var captureStatus = ""
 
     var body: some View {
         ScreenScaffold(title: "Worlds · 3D Scenes") {
@@ -49,11 +53,26 @@ struct WorldsView: View {
                     Text("Action: " + recipe.actions.map { "\(recipe.characters[$0.character].name) \($0.verb.rawValue)" }.joined(separator: ", ")).font(.caption2)
                     Text("Camera: " + recipe.camera.map(\.shot.rawValue).joined(separator: " → ")).font(.caption2)
                     ForEach(recipe.notes, id: \.self) { Text($0).font(.caption2).foregroundStyle(.secondary) }
+                    PhotosPicker("Act it out: pick a video of you (full body)", selection: $motionItem, matching: .videos).font(.caption)
+                    if !captureStatus.isEmpty { Text(captureStatus).font(.caption2) }
                     Picker("Quality", selection: $quality) { Text("Draft 640p").tag(0); Text("HD 720p").tag(1); Text("Full HD 1080p").tag(2) }.pickerStyle(.segmented)
                     Button(rendering ? "Rendering…" : "Render movie (with SFX)") { render() }.jarvisButton().disabled(rendering)
                     if !status.isEmpty { Text(status).font(.caption) }
                     if let videoURL { VideoPlayer(player: AVPlayer(url: videoURL)).frame(height: 240) }
                 }
+            }
+        }
+        .onChange(of: motionItem) { _, item in
+            guard let item else { return }
+            captureStatus = "Reading your performance…"
+            Task {
+                do {
+                    guard let movie = try await item.loadTransferable(type: MovieFile.self) else { captureStatus = "Could not open that video."; return }
+                    let clip = try await BodyCapture.extract(video: movie.url) { p in Task { @MainActor in captureStatus = String(format: "Capturing motion %.0f%%", p * 100) } }
+                    capture = clip
+                    world?.mocap[0] = clip
+                    captureStatus = String(format: "Captured %.1f s of full-body motion → %@ performs it", clip.duration, recipe?.characters.first?.name ?? "actor 1")
+                } catch { captureStatus = "Motion capture failed: \(error)" }
             }
         }
     }
@@ -70,6 +89,7 @@ struct WorldsView: View {
             else { r = await WorldDirector.plan(prompt: text, cast: [], model: LocalModels.bestLanguageModel()) }
             r.sanitise()
             let w = WorldScene(recipe: r)
+            if let c = capture { w.mocap[0] = c }
             await MainActor.run { recipe = r; world = w; playback = WorldPlayback(world: w); planning = false; videoURL = nil }
         }
     }
@@ -81,6 +101,7 @@ struct WorldsView: View {
         Task.detached(priority: .userInitiated) {
             do {
                 let renderWorld = WorldScene(recipe: recipe)   // separate scene so the live preview keeps running
+                if let c = await MainActor.run(body: { capture }) { renderWorld.mocap[0] = c }
                 let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("World-\(Int(Date().timeIntervalSince1970)).mp4")
                 let t0 = Date()
                 let out = try renderWorld.render(to: try AVFrameSink(url: url, width: w, height: h, fps: 24), width: w, height: h, fps: 24) { p in
@@ -89,6 +110,18 @@ struct WorldsView: View {
                 let secs = Date().timeIntervalSince(t0)
                 await MainActor.run { videoURL = out; rendering = false; status = String(format: "Rendered %.0f s at %dx%d in %.0f s · saved to Files › ZMF Studios", recipe.duration, w, h, secs) }
             } catch { await MainActor.run { rendering = false; status = "Render failed: \(error.localizedDescription)" } }
+        }
+    }
+}
+
+/// Imports a picked video into a temporary file so AVFoundation/Vision can read it.
+struct MovieFile: Transferable {
+    let url: URL
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { SentTransferredFile($0.url) } importing: { received in
+            let dst = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + received.file.pathExtension)
+            try FileManager.default.copyItem(at: received.file, to: dst)
+            return MovieFile(url: dst)
         }
     }
 }

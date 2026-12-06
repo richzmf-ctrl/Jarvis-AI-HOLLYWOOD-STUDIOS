@@ -23,6 +23,8 @@ public final class WorldScene {
     var sun = SCNNode()
     var lightningLight = SCNNode()
     var spinners: [SCNNode] = []
+    /// Captured performances by character index (owner acts it out; the digital actor performs it).
+    public var mocap: [Int: MocapClip] = [:]
 
     public init(recipe: WorldRecipe) {
         self.recipe = recipe
@@ -508,7 +510,7 @@ public final class WorldScene {
 
     // MARK: per-frame update
     public func update(time t: Double) {
-        for (i, r) in rigs.enumerated() { apply(chor.pose(i, at: t), to: r) }
+        for (i, r) in rigs.enumerated() { apply(chor.pose(i, at: t, mocap: mocap[i], legLength: r.legLength), to: r) }
         for e in timed {
             let active = t >= e.start && t <= e.end
             e.node.isHidden = !active && e.kind != .explosion

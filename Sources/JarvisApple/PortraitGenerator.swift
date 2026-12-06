@@ -38,7 +38,7 @@ public final class PortraitGenerator {
         cfg.guidanceScale = guidance
         cfg.imageCount = 1
         cfg.schedulerType = .dpmSolverMultistepScheduler
-        if isXL { cfg.encoderScaleFactor = 0.13025; cfg.decoderScaleFactor = 0.13025 }
+        if isXL { cfg.encoderScaleFactor = 0.13025; cfg.decoderScaleFactor = 0.13025; cfg.schedulerTimestepSpacing = .karras }
         let images = try pipeline.generateImages(configuration: cfg) { p in progress(p.step, p.stepCount) }
         guard let first = images.first, let img = first else {
             throw NSError(domain: "PortraitGenerator", code: 2, userInfo: [NSLocalizedDescriptionKey: "No image was produced (the safety checker may have filtered it)."])

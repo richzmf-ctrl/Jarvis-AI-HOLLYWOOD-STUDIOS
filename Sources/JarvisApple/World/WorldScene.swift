@@ -84,13 +84,16 @@ public final class WorldScene {
         var s = skyColors
         if recipe.weather == .storm || recipe.weather == .rain || recipe.weather == .fog { s.top = 0x4A5361; s.horizon = 0x8E979F; s.sunIntensity *= 0.45 }
         if recipe.terrain == .alien { s.top = 0x2B0F4A; s.horizon = 0xD9677B }
-        var sky = RGBAImage(width: 8, height: 256)
+        var sky = RGBAImage(width: 512, height: 256)
         let top = RGB(hex: s.top), hor = RGB(hex: s.horizon)
         for y in 0..<256 {
             let u = Float(y) / 255, c = u < 0.5 ? top.mix(hor, pow(u / 0.5, 1.6)) : hor.scaled(1 - (u - 0.5) * 0.5)
-            for x in 0..<8 { let i = sky.index(x, y); sky.pixels[i] = c.r; sky.pixels[i + 1] = c.g; sky.pixels[i + 2] = c.b }
+            for x in 0..<512 { let i = sky.index(x, y); sky.pixels[i] = c.r; sky.pixels[i + 1] = c.g; sky.pixels[i + 2] = c.b }
         }
-        if recipe.time == .night { for k in 0..<60 { let x = (k * 37) % 8, y = (k * 53) % 110; let i = sky.index(x, y); sky.pixels[i] = 1; sky.pixels[i + 1] = 1; sky.pixels[i + 2] = 1 } }
+        if recipe.time == .night && recipe.weather == .clear {
+            var rng = SplitMix64(seed: recipe.seed &+ 5)
+            for _ in 0..<500 { let x = rng.int(0...511), y = rng.int(0...110), b = Float(0.5 + rng.unit() * 0.5); let i = sky.index(x, y); sky.pixels[i] = b; sky.pixels[i + 1] = b; sky.pixels[i + 2] = b }
+        }
         let cg = ImageBridge.cgImage(sky)
         scene.background.contents = cg
         scene.lightingEnvironment.contents = cg
@@ -123,7 +126,7 @@ public final class WorldScene {
         case .mountains: base = slope > 0.7 ? RGB(0.42, 0.4, 0.38) : (h > 22 ? RGB(0.93, 0.94, 0.97) : RGB(0.3, 0.42, 0.22))
         default: base = slope > 0.8 ? RGB(0.4, 0.36, 0.3) : RGB(0.28, 0.45, 0.2)
         }
-        let snowy = recipe.weather == .snow && recipe.terrain != .interior ? Float(0.6) : 0
+        let snowy = (recipe.weather == .snow || recipe.terrain == .snowfield) && recipe.terrain != .interior && recipe.terrain != .city ? Float(slope > 0.75 ? 0.4 : 0.9) : 0
         return RGB(base.r + j, base.g + j, base.b + j).mix(RGB(0.93, 0.94, 0.97), snowy)
     }
 
@@ -253,6 +256,16 @@ public final class WorldScene {
         return ImageBridge.cgImage(img)
     }()
 
+    /// Tall scenery keeps further from the action than small dressing.
+    static func clearRadius(_ k: WorldRecipe.PropKind) -> Double {
+        switch k {
+        case .building, .tower, .house, .ship, .ruin: return 14
+        case .tree, .pine: return 8
+        case .crystal, .rock, .car: return 4.5
+        default: return 2.5
+        }
+    }
+
     func buildProps() {
         var rng = SplitMix64(seed: recipe.seed &+ 99)
         var lamps = 0
@@ -264,7 +277,8 @@ public final class WorldScene {
                     x = p.center.x + (p.kind == .wall ? [0, p.radius, 0, -p.radius][k % 4] : cos(a) * r)
                     z = p.center.z + (p.kind == .wall ? [-p.radius, 0, p.radius, 0][k % 4] : sin(a) * r)
                     tries += 1
-                } while tries < 6 && p.kind != .wall && p.radius >= 1 && hypot(x, z - 0) < 8 && [.building, .tree, .pine, .house, .tower, .ruin].contains(p.kind)
+                } while tries < 12 && p.kind != .wall && p.radius >= 1 && chor.clearance(x, z) < Self.clearRadius(p.kind)
+                if p.kind != .wall && p.radius >= 1 && chor.clearance(x, z) < Self.clearRadius(p.kind) { continue }
                 let n = makeProp(p.kind, &rng)
                 n.position = Self.v(x, chor.terrain.height(x, z), z)
                 if p.kind == .wall { n.eulerAngles.y = k % 2 == 1 ? .pi / 2 : 0 } else { n.eulerAngles.y += SF(rng.unit() * 6.28) }
@@ -373,7 +387,7 @@ public final class WorldScene {
             p.emittingDirection = Self.v(0, -1, 0); p.particleVelocity = 16; p.particleSize = 0.018; p.stretchFactor = 0.06; p.particleColor = Self.pcolor(0xC9D6E3, 0.45)
         case .snow:
             p.blendMode = .alpha; p.birthRate = 1500 * I; p.particleLifeSpan = 9; p.emitterShape = SCNBox(width: 40, height: 0.1, length: 40, chamferRadius: 0)
-            p.emittingDirection = Self.v(0, -1, 0); p.particleVelocity = 1.3; p.particleVelocityVariation = 0.6; p.particleSize = 0.05; p.particleColor = Self.pcolor(0xFFFFFF, 0.9)
+            p.emittingDirection = Self.v(0, -1, 0); p.particleVelocity = 1.3; p.particleVelocityVariation = 0.6; p.particleSize = 0.09; p.particleColor = Self.pcolor(0xFFFFFF, 0.95)
             p.acceleration = Self.v(0.3, 0, 0)
         case .sparks:
             p.isAffectedByGravity = true; p.birthRate = 160 * I; p.particleLifeSpan = 0.7; p.emitterShape = SCNSphere(radius: 0.1); p.spreadingAngle = 70

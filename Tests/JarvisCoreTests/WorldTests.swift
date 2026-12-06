@@ -90,3 +90,13 @@ final class MotionCaptureTests: XCTestCase {
         }
     }
 }
+
+final class ClearanceTests: XCTestCase {
+    func testClearanceFollowsCharacterPaths() {
+        let r = WorldDirector.plan(prompt: "Two friends run through a forest")
+        let c = Choreographer(recipe: r)
+        let mid = c.pose(0, at: r.duration * 0.5)
+        XCTAssertLessThan(c.clearance(mid.x, mid.z), 0.01, "points on the path have zero clearance")
+        XCTAssertGreaterThan(c.clearance(mid.x + 20, mid.z), 15)
+    }
+}

@@ -124,6 +124,23 @@ public struct Choreographer: Sendable {
         return BodyPose3D(x: pos.x, y: ground, z: pos.z, heading: heading, hipsLift: lift, joints: j, verb: verb)
     }
 
+    /// Distance (m) from a point to the nearest character path or start mark — used to keep a clear corridor for the
+    /// action and the camera, so scenery never blocks the performance.
+    public func clearance(_ x: Double, _ z: Double) -> Double {
+        var best = Double.infinity
+        for i in recipe.characters.indices {
+            let st = recipe.characters[i].start
+            best = min(best, hypot(x - st.x, z - st.z))
+            for s in segments(i) {
+                let dx = s.to.x - s.from.x, dz = s.to.z - s.from.z, l2 = dx * dx + dz * dz
+                let u = l2 < 1e-9 ? 0 : max(0, min(1, ((x - s.from.x) * dx + (z - s.from.z) * dz) / l2))
+                best = min(best, hypot(x - (s.from.x + dx * u), z - (s.from.z + dz * u)))
+            }
+        }
+        for e in recipe.effects where e.kind == .portal || e.kind == .fire { best = min(best, hypot(x - e.at.x, z - e.at.z) + 2) }
+        return best
+    }
+
     /// Footstep times for SFX: moments when each foot plants during walk/run segments.
     public func footsteps(_ i: Int, fps: Double = 60) -> [(time: Double, run: Bool)] {
         var out: [(Double, Bool)] = [], last = -1.0

@@ -53,8 +53,13 @@ public final class WorldScene {
         return m
     }
     static func node(_ g: SCNGeometry, _ m: SCNMaterial, at p: SCNVector3 = SCNVector3(0, 0, 0)) -> SCNNode { g.materials = [m]; let n = SCNNode(geometry: g); n.position = p; return n }
+    #if canImport(UIKit)
+    typealias SF = Float
+    #else
+    typealias SF = CGFloat
+    #endif
     static func f(_ d: Double) -> CGFloat { CGFloat(d) }
-    static func v(_ x: Double, _ y: Double, _ z: Double) -> SCNVector3 { SCNVector3(Float(x), Float(y), Float(z)) }
+    static func v(_ x: Double, _ y: Double, _ z: Double) -> SCNVector3 { SCNVector3(SF(x), SF(y), SF(z)) }
 
     static let softDot: CGImage = {
         var img = RGBAImage(width: 64, height: 64, fill: (0, 0, 0, 0))
@@ -95,7 +100,7 @@ public final class WorldScene {
         light.shadowMapSize = CGSize(width: 2048, height: 2048); light.orthographicScale = 40; light.automaticallyAdjustsShadowProjection = true
         light.shadowColor = Self.color(0x000000, 0.6)
         sun.light = light
-        sun.eulerAngles = SCNVector3(Float(-max(0.15, s.elevation)), 0.6, 0)
+        sun.eulerAngles = SCNVector3(SF(-max(0.15, s.elevation)), 0.6, 0)
         scene.rootNode.addChildNode(sun)
         let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = s.ambient; amb.light!.color = Self.color(s.horizon)
         scene.rootNode.addChildNode(amb)
@@ -155,7 +160,7 @@ public final class WorldScene {
         let m = Self.material(Self.color(recipe.time == .night ? 0x0A1830 : 0x1E5A7A, 0.85), rough: 0.08, metal: 0.2)
         m.transparency = 0.85
         let n = Self.node(p, m, at: Self.v(0, recipe.terrain == .beach ? -0.4 : -1.2, recipe.terrain == .beach ? -40 : 0))
-        n.eulerAngles = SCNVector3(-Float.pi / 2, 0, 0)
+        n.eulerAngles = SCNVector3(-SF.pi / 2, 0, 0)
         scene.rootNode.addChildNode(n)
     }
 
@@ -175,7 +180,7 @@ public final class WorldScene {
         case .rock:
             let r = Self.node(SCNSphere(radius: 0.8 * s), Self.material(Self.color(rng.pick([0x6E6A64, 0x7B746A, 0x5D5A57])), rough: 0.95))
             (r.geometry as? SCNSphere)?.segmentCount = 9
-            r.scale = Self.v(1 + rng.unit(), 0.5 + rng.unit() * 0.5, 1 + rng.unit()); r.eulerAngles.y = Float(rng.unit() * 6)
+            r.scale = Self.v(1 + rng.unit(), 0.5 + rng.unit() * 0.5, 1 + rng.unit()); r.eulerAngles.y = SF(rng.unit() * 6)
             n.addChildNode(r)
         case .building:
             let w = 6 + rng.unit() * 8, h = 10 + rng.unit() * 45, d = 6 + rng.unit() * 8
@@ -183,7 +188,7 @@ public final class WorldScene {
             if recipe.time == .night || recipe.time == .sunset { m.emission.contents = WorldScene.windowTexture; m.emission.intensity = 0.9 }
             else { m.diffuse.contents = WorldScene.windowTexture; m.multiply.contents = Self.color(rng.pick([0x9AA2AD, 0xB0A898, 0x8C96A8])) }
             m.diffuse.wrapS = .repeat; m.diffuse.wrapT = .repeat; m.emission.wrapS = .repeat; m.emission.wrapT = .repeat
-            let scale = SCNMatrix4MakeScale(Float(w / 3), Float(h / 3), 1)
+            let scale = SCNMatrix4MakeScale(SF(w / 3), SF(h / 3), 1)
             m.diffuse.contentsTransform = scale; m.emission.contentsTransform = scale
             n.addChildNode(Self.node(SCNBox(width: Self.f(w), height: Self.f(h), length: Self.f(d), chamferRadius: 0.1), m, at: Self.v(0, h / 2, 0)))
         case .tower:
@@ -262,7 +267,7 @@ public final class WorldScene {
                 } while tries < 6 && p.kind != .wall && p.radius >= 1 && hypot(x, z - 0) < 8 && [.building, .tree, .pine, .house, .tower, .ruin].contains(p.kind)
                 let n = makeProp(p.kind, &rng)
                 n.position = Self.v(x, chor.terrain.height(x, z), z)
-                if p.kind == .wall { n.eulerAngles.y = k % 2 == 1 ? .pi / 2 : 0 } else { n.eulerAngles.y += Float(rng.unit() * 6.28) }
+                if p.kind == .wall { n.eulerAngles.y = k % 2 == 1 ? .pi / 2 : 0 } else { n.eulerAngles.y += SF(rng.unit() * 6.28) }
                 if p.kind == .lamp && lamps < 6 && (recipe.time == .night || recipe.time == .sunset || recipe.terrain == .interior) {
                     let l = SCNNode(); l.light = SCNLight(); l.light!.type = .omni; l.light!.color = Self.color(0xFFC98A); l.light!.intensity = 900
                     l.light!.attenuationEndDistance = 14; l.position = Self.v(0, 3.9, 0); n.addChildNode(l); lamps += 1
@@ -330,7 +335,7 @@ public final class WorldScene {
 
     func apply(_ p: BodyPose3D, to r: (root: SCNNode, hips: SCNNode, joints: [Joint: SCNNode], legLength: Double)) {
         r.root.position = Self.v(p.x, p.y, p.z)
-        r.root.eulerAngles = SCNVector3(0, Float(p.heading), 0)
+        r.root.eulerAngles = SCNVector3(0, SF(p.heading), 0)
         r.hips.position = Self.v(0, r.legLength + p.hipsLift, 0)
         for (joint, node) in r.joints {
             let a = p.angle(joint)
@@ -524,7 +529,7 @@ public final class WorldScene {
             }
             if let fl = e.node.childNode(withName: "flicker", recursively: true) { fl.light?.intensity = CGFloat(1100 + 500 * sin(t * 23) * sin(t * 7.3)) }
         }
-        for s in spinners { s.eulerAngles.y = Float(t * 1.4) }
+        for s in spinners { s.eulerAngles.y = SF(t * 1.4) }
         if let storm = recipe.effects.first(where: { $0.kind == .lightning }) {
             let k = (t - storm.start - 2).truncatingRemainder(dividingBy: 5.5)
             lightningLight.light?.intensity = t > storm.start + 2 && k >= 0 && k < 0.25 ? CGFloat((k < 0.08 || (k > 0.14 && k < 0.2)) ? 6000 : 0) : 0

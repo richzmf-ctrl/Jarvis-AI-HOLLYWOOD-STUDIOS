@@ -142,12 +142,17 @@ public final class JobQueue: @unchecked Sendable {
     @discardableResult
     public func run(_ id: String) throws -> JobRecord {
         guard var j = try job(id) else { throw JobError.notFound(id) }
-        guard j.state == .queued || j.state == .interrupted else { return j }
         lock.lock(); let def = definitions[j.kind]; lock.unlock()
         guard let def else { throw JobError.unknownKind(j.kind) }
+        // Atomic claim: only one worker can move a job from queued/interrupted to running.
+        let claimed: Bool = try db.transaction {
+            guard let cur = try job(id), cur.state == .queued || cur.state == .interrupted else { return false }
+            try db.run("UPDATE jobs SET state='running', attempts=attempts+1, heartbeat=?, updated_at=? WHERE id=?",
+                       [.real(Date().timeIntervalSince1970), .real(Date().timeIntervalSince1970), .text(id)])
+            return true
+        }
+        guard claimed else { return try job(id) ?? j }
         let steps = def(j.params)
-        try db.run("UPDATE jobs SET state='running', attempts=attempts+1, heartbeat=?, updated_at=? WHERE id=?",
-                   [.real(Date().timeIntervalSince1970), .real(Date().timeIntervalSince1970), .text(id)])
         j = try job(id)!
         let ctx = JobContext(job: j, queue: self)
         var index = j.completedSteps

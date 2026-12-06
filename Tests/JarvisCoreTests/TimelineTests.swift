@@ -76,3 +76,13 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(obj["schema"] as? String, "jarvis.render/1")
     }
 }
+
+final class TimelineFrameTests: XCTestCase {
+    func testFractionalFrameTransitionsDoNotOverlap() throws {
+        let ed = TimelineEditor(Timeline(projectID: "p", name: "T", frameRate: 24))
+        _ = try ed.append(Clip(assetID: "a", sourceIn: 0, sourceOut: 2.2, start: 0, label: "1"), to: "V1")
+        let c = try ed.append(Clip(assetID: "b", sourceIn: 0, sourceOut: 2.5, start: 0, transitionIn: .init(kind: .fadeThroughBlack, duration: 0.4), label: "2"), to: "V1")
+        XCTAssertEqual(c.transitionIn!.duration * 24, (c.transitionIn!.duration * 24).rounded(), accuracy: 1e-9)
+        try ed.setTransition(c.id, .init(kind: .crossDissolve, duration: 0.3))
+    }
+}

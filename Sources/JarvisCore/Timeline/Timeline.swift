@@ -145,6 +145,7 @@ public final class TimelineEditor {
         try mutate { t in
             let ti = try trackIndex(track, in: t)
             c.sourceIn = t.snap(c.sourceIn); c.sourceOut = t.snap(c.sourceOut)   // frame-accurate edit points
+            if let tr = c.transitionIn { c.transitionIn = Clip.Transition(kind: tr.kind, duration: t.snap(tr.duration)) }   // whole frames
             let lastEnd = t.tracks[ti].clips.map { $0.end }.max() ?? 0
             c.start = t.snap(max(0, lastEnd - (c.transitionIn?.duration ?? 0)))
             guard c.sourceOut > c.sourceIn else { throw TimelineError.invalidRange }
@@ -229,6 +230,7 @@ public final class TimelineEditor {
     public func setTransition(_ clipID: String, _ tr: Clip.Transition?) throws {
         try mutate { t in
             let (ti, ci) = try locate(clipID, in: t)
+            let tr = tr.map { Clip.Transition(kind: $0.kind, duration: t.snap($0.duration)) }
             let delta = (tr?.duration ?? 0) - (t.tracks[ti].clips[ci].transitionIn?.duration ?? 0)
             let pivot = t.tracks[ti].clips[ci].start
             t.tracks[ti].clips[ci].transitionIn = tr

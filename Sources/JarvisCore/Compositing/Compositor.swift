@@ -268,3 +268,10 @@ public struct SplitMix64 {
         return z ^ (z >> 31)
     }
 }
+
+extension SplitMix64 {
+    public mutating func unit() -> Double { Double(next() >> 11) / Double(1 << 53) }
+    public mutating func int(_ range: ClosedRange<Int>) -> Int { range.lowerBound + Int(next() % UInt64(range.count)) }
+    public mutating func pick<T>(_ a: [T]) -> T { a[Int(next() % UInt64(a.count))] }
+    public mutating func chance(_ p: Double) -> Bool { unit() < p }
+}

@@ -35,6 +35,13 @@ public struct Project: StoredRecord {
     public var productionCompany: String
     public var createdAt: Date
     public var updatedAt: Date
+    // V0.2.0 — optional so V0.1.0 databases decode unchanged.
+    public var studioID: String?
+    public var ownerInvolvement: OwnerInvolvement?
+    public var productionApproach: ProductionApproach?
+    public var plannedRelease: String?        // ISO date "2026-12-24"
+    public var universeID: String?
+    public var slateEntryID: String?
 
     public init(id: String = newID("prj"), title: String, subtitle: String? = nil, format: ProductionFormat,
                 genre: String, logline: String = "", targetRuntimeMinutes: ClosedRange<Int>? = nil,

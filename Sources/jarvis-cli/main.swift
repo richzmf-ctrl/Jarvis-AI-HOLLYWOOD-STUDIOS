@@ -295,7 +295,7 @@ do {
         let probe = gate.evaluate(host: "api.openai.com", purpose: .authorisedDownload)
         out("Probe: cloud AI host api.openai.com → \(probe)")
     default:
-        fail("unknown command \(command)")
+        if try !StudioCommands.handle(command, store: store, queue: queue, forge: forge, gate: gate, services: services) { fail("unknown command \(command)") }
     }
 } catch {
     fail("\(error)")

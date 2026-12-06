@@ -41,7 +41,9 @@ jobs:
           echo "RES=$(cat model-path.txt)" >> "$GITHUB_ENV"
           cat models/manifest.txt
       - name: Build photoreal-demo (release)
-        run: swift build -c release --product photoreal-demo 2>&1 | tee build.log | grep -E "error|warning: unre|Compiling|Build" | tail -40
+        run: |
+          set -o pipefail
+          swift build -c release --product photoreal-demo 2>&1 | tee build.log | grep -E "error|Compiling|Build" | tail -60
       - name: Run two-actor photoreal test
         run: |
           set -o pipefail

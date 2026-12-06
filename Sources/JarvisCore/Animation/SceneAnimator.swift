@@ -15,8 +15,9 @@ public struct PerformerSpec: Sendable {
     public var basePose: BodyPose
     public var moves: [Move]
     public var seed: UInt64
-    public init(appearance: ActorAppearance, x: Double, heightFraction: Double = 0.78, facing: Double = 0, basePose: BodyPose = .stand, moves: [Move] = [], seed: UInt64 = 1) {
-        self.appearance = appearance; self.x = x; self.heightFraction = heightFraction; self.facing = facing; self.basePose = basePose; self.moves = moves; self.seed = seed
+    public var heldEmotion: Emotion?     // expression held when the scene has no dialogue (stills, promo photos)
+    public init(appearance: ActorAppearance, x: Double, heightFraction: Double = 0.78, facing: Double = 0, basePose: BodyPose = .stand, moves: [Move] = [], seed: UInt64 = 1, heldEmotion: Emotion? = nil) {
+        self.heldEmotion = heldEmotion; self.appearance = appearance; self.x = x; self.heightFraction = heightFraction; self.facing = facing; self.basePose = basePose; self.moves = moves; self.seed = seed
     }
 }
 
@@ -128,7 +129,7 @@ public final class SceneAnimator {
                 if Int(t * 2) % 5 == 0 { s.headNod = 0.25 * sin(t * 6) }
             } else if let prev = spec.lines.last(where: { $0.start <= t }) {
                 s.emotion = prev.performer == i ? prev.emotion : .neutral
-            }
+            } else if let held = p.heldEmotion { s.emotion = held }
         }
         if pos.pose == .walk || pos.pose == .run { s.facing = pos.facing } else if s.facing == 0, spec.performers.count > 1 {
             let others = spec.performers.indices.filter { $0 != i }.map { spec.performers[$0].x }

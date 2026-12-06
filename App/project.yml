@@ -1,14 +1,14 @@
 # XcodeGen spec — generate the Xcode project on a Mac with:  cd App && xcodegen generate
 name: JarvisStudios
 options:
-  bundleIdPrefix: com.zmfhollywoodstudios
+  bundleIdPrefix: com.zmf.jarvis
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""          # set your Apple Developer Team ID (or pass DEVELOPMENT_TEAM=... to build_ipa.sh)
     CODE_SIGN_STYLE: Automatic
@@ -21,6 +21,7 @@ targets:
   JarvisStudios:
     type: application
     platform: iOS
+    scheme: {}
     sources:
       - path: Sources
       - path: ../Productions/SynchronisedMotion-UnderTheMistletoe
@@ -31,15 +32,15 @@ targets:
         product: JarvisCore
     settings:
       base:
-        PRODUCT_NAME: "JARVIS Studios"
-        PRODUCT_BUNDLE_IDENTIFIER: com.zmfhollywoodstudios.jarvis
+        PRODUCT_NAME: "ZMFHollywoodStudios"
+        PRODUCT_BUNDLE_IDENTIFIER: com.zmf.jarvis.hollywoodstudios
         INFOPLIST_FILE: Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
     info:
       path: Info.plist
       properties:
-        CFBundleDisplayName: "J.A.R.V.I.S. Studios"
-        CFBundleShortVersionString: "0.1.0"
+        CFBundleDisplayName: "ZMF Studios"
+        CFBundleShortVersionString: "0.2.0"
         CFBundleVersion: "1"
         LSRequiresIPhoneOS: true
         UILaunchScreen: { UIColorName: "" }

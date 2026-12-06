@@ -39,7 +39,9 @@ func correlation(_ a: [Double], _ b: [Double]) -> Double {
 }
 
 let t0 = Date()
-let gen = try PortraitGenerator(resources: URL(fileURLWithPath: res), computeUnits: .cpuAndGPU)
+let units: MLComputeUnits = ["gpu": .cpuAndGPU, "ane": .cpuAndNeuralEngine, "all": .all][arg("--compute") ?? ""] ?? .cpuOnly
+log("Compute units: \(arg("--compute") ?? "cpu")")
+let gen = try PortraitGenerator(resources: URL(fileURLWithPath: res), computeUnits: units)
 log("Loaded \(gen.isXL ? "SDXL" : "SD") pipeline in \(String(format: "%.1f", Date().timeIntervalSince(t0))) s")
 report["pipeline"] = gen.isXL ? "SDXL" : "SD"
 
@@ -63,7 +65,7 @@ for (ci, c) in cast.enumerated() {
         let img = try gen.generate(prompt: prompt, negative: negative, seed: seed, steps: steps) { s, n in if s % 5 == 0 { log("  \(c.name): step \(s)/\(n)") }; return true }
         genSeconds = Date().timeIntervalSince(g0)
         try ImageBridge.writePNG(img, to: out.appendingPathComponent("\(ci + 1)-\(c.name.replacingOccurrences(of: " ", with: "-"))-seed\(seed).png"))
-        dumpThumbnail(img, label: "\(c.name)-seed\(seed)")
+        dumpThumbnail(img, label: "\(c.name.replacingOccurrences(of: " ", with: "_"))-seed\(seed)")
         do { landmarks = try FaceLandmarkDetector.detect(img); portrait = img; seedUsed = seed } catch { log("  seed \(seed): \(error) — retrying") }
     }
     guard let portrait, let landmarks else { log("No usable face for \(c.name) after 3 attempts"); exit(1) }

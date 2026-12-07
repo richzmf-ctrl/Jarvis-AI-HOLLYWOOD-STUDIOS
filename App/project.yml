@@ -53,7 +53,7 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         UIBackgroundModes: [audio]
-        NSCameraUsageDescription: "JARVIS records your takes in the Camera studio. Footage stays on this iPhone."
+        NSCameraUsageDescription: "JARVIS records your takes in the Camera studio and scans your digital double with Object Capture. Footage and scans stay on this iPhone."
         NSMicrophoneUsageDescription: "JARVIS records dialogue with your takes and listens to voice commands. Audio stays on this iPhone."
         NSSpeechRecognitionUsageDescription: "Voice commands are transcribed on-device only; nothing is sent to a server."
         NSPhotoLibraryUsageDescription: "Import reference photos, plates and footage from your library."

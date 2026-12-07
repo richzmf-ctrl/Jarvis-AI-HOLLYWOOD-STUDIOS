@@ -9,6 +9,7 @@ struct RootView: View {
             NavigationStack { WritersRoomView() }.tabItem { Label("Writers' Room", systemImage: "text.book.closed") }
             NavigationStack { UpgradesView() }.tabItem { Label("Upgrades", systemImage: "arrow.up.circle") }
             NavigationStack { WorldsView() }.tabItem { Label("Worlds", systemImage: "globe.americas") }
+            NavigationStack { DigitalDoubleView() }.tabItem { Label("My Double", systemImage: "figure.stand") }
             NavigationStack { PhotorealActorsView() }.tabItem { Label("AI Actors", systemImage: "person.crop.square.filled.and.at.rectangle") }
             NavigationStack { DigitalActorsView() }.tabItem { Label("Digital Actors", systemImage: "person.crop.rectangle.stack") }
             NavigationStack { VirtualSetsView() }.tabItem { Label("Virtual Sets", systemImage: "building.columns") }

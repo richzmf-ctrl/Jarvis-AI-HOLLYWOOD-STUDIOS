@@ -53,6 +53,7 @@ struct WorldsView: View {
                     Text("Action: " + recipe.actions.map { "\(recipe.characters[$0.character].name) \($0.verb.rawValue)" }.joined(separator: ", ")).font(.caption2)
                     Text("Camera: " + recipe.camera.map(\.shot.rawValue).joined(separator: " → ")).font(.caption2)
                     ForEach(recipe.notes, id: \.self) { Text($0).font(.caption2).foregroundStyle(.secondary) }
+                    if let e = world.scanErrors[0] { Text("Digital double unavailable (\(e)); using a 3D actor.").font(.caption2).foregroundStyle(.orange) }
                     PhotosPicker("Act it out: pick a video of you (full body)", selection: $motionItem, matching: .videos).font(.caption)
                     if !captureStatus.isEmpty { Text(captureStatus).font(.caption2) }
                     Picker("Quality", selection: $quality) { Text("Draft 640p").tag(0); Text("HD 720p").tag(1); Text("Full HD 1080p").tag(2) }.pickerStyle(.segmented)
@@ -88,6 +89,7 @@ struct WorldsView: View {
             } else if script { r = WorldDirector.plan(scene: text) }
             else { r = await WorldDirector.plan(prompt: text, cast: [], model: LocalModels.bestLanguageModel()) }
             r.sanitise()
+            DigitalDoubleProfile.cast(into: &r)
             let w = WorldScene(recipe: r)
             if let c = capture { w.mocap[0] = c }
             await MainActor.run { recipe = r; world = w; playback = WorldPlayback(world: w); planning = false; videoURL = nil }

@@ -146,7 +146,7 @@ struct CloneCinemaView: View {
 
     private var finalCutCard: some View {
         Card(title: "5 · Final Cut") {
-            Text("\(rendered.count) of \(scenes.count) scenes rendered. The Final Cut joins them in script order with a short dissolve between scenes.").font(.caption2)
+            Text("\(rendered.count) of \(scenes.count) scenes rendered. The Final Cut joins them in script order with straight cuts between scenes.").font(.caption2)
             Button("Assemble Final Cut") { assembleFinalCut() }.jarvisButton().disabled(rendered.isEmpty || busy)
         }
     }

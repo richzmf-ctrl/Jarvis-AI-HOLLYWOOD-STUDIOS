@@ -29,9 +29,9 @@ public struct FilmLook: Codable, Equatable, Sendable {
     /// Prestige streaming drama: warm golden highlights, soft lifted blacks, gentle teal shadows, rich skin.
     public static let prestigeDrama: FilmLook = {
         var l = FilmLook(name: "Prestige Drama")
-        l.warmth = 0.35; l.contrast = 1.25; l.fade = 0.035; l.saturation = 0.92; l.skinProtect = 0.8
+        l.warmth = 0.18; l.contrast = 1.2; l.fade = 0.03; l.saturation = 0.94; l.skinProtect = 0.8
         l.shadowTint = [-0.025, 0.01, 0.035]; l.highlightTint = [0.035, 0.015, -0.03]
-        l.halation = 0.35; l.bloom = 0.2; l.grain = 0.25; l.vignette = 0.35; l.defocus = 0.75
+        l.halation = 0.3; l.bloom = 0.15; l.grain = 0.15; l.vignette = 0.3; l.defocus = 0.75
         return l
     }()
 

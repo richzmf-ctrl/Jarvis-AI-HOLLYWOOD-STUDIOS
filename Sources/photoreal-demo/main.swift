@@ -62,7 +62,13 @@ for (ci, c) in cast.enumerated() {
     for attempt in 0..<(Int(arg("--attempts") ?? "") ?? 3) where landmarks == nil {
         let seed = UInt32(1000 + ci * 97 + attempt * 13)
         let g0 = Date()
-        let img = try gen.generate(prompt: prompt, negative: negative, seed: seed, steps: steps) { s, n in if s % 5 == 0 { log("  \(c.name): step \(s)/\(n)") }; return true }
+        let diagnose = CommandLine.arguments.contains("--diagnose")
+        let img = try gen.generate(prompt: prompt, negative: negative, seed: seed, steps: steps, pndm: arg("--scheduler") == "pndm", checkBlank: !diagnose,
+                                   intermediate: diagnose ? { s, im in if s % 4 == 0 { log("  step \(s) decoded: \(PortraitGenerator.stats(im))") } } : nil) { s, n in
+            if s % 5 == 0 { log("  \(c.name): step \(s)/\(n)") }; return true
+        }
+        log("  final: \(PortraitGenerator.stats(img))")
+        if diagnose && PortraitGenerator.isBlank(img) { log("DIAGNOSE: blank final image"); exit(2) }
         genSeconds = Date().timeIntervalSince(g0)
         try ImageBridge.writePNG(img, to: out.appendingPathComponent("\(ci + 1)-\(c.name.replacingOccurrences(of: " ", with: "-"))-seed\(seed).png"))
         dumpThumbnail(img, label: "\(c.name.replacingOccurrences(of: " ", with: "_"))-seed\(seed)")

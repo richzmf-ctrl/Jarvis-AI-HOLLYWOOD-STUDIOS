@@ -14,6 +14,9 @@ on:
       compute:
         description: Compute units (cpu, gpu, all, ane)
         default: cpu
+      extra:
+        description: Extra demo arguments (e.g. --diagnose --scheduler pndm)
+        default: ""
   push:
     branches: ["claude/**"]
     paths:
@@ -34,6 +37,7 @@ jobs:
       STEPS: ${{ github.event.inputs.steps || '20' }}
       PREFER: ${{ github.event.inputs.prefer || '' }}
       COMPUTE: ${{ github.event.inputs.compute || 'cpu' }}
+      EXTRA: ${{ github.event.inputs.extra || '' }}
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -57,7 +61,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p photoreal-output
-          .build/release/photoreal-demo --resources "$RES" --out photoreal-output --steps "$STEPS" --attempts 1 --compute "$COMPUTE" 2>&1 | tee photoreal-output/run.log
+          .build/release/photoreal-demo --resources "$RES" --out photoreal-output --steps "$STEPS" --attempts 1 --compute "$COMPUTE" $EXTRA 2>&1 | tee photoreal-output/run.log
           cp models/manifest.txt photoreal-output/
       - name: Upload results
         if: always()

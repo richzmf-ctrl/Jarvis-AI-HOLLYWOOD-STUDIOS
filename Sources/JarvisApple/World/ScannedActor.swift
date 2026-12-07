@@ -90,10 +90,10 @@ public final class ScannedActor {
     // MARK: rig
     /// Builds the skinned actor. Joint nodes use the same names/semantics as WorldScene's primitive actors, so
     /// `WorldScene.apply(_:to:)` animates it unchanged (zero angles = arms hanging, legs straight).
-    public func makeRig() -> (root: SCNNode, hips: SCNNode, joints: [Joint: SCNNode], legLength: Double) {
+    public func makeRig() -> (root: SCNNode, hips: SCNNode, joints: [JarvisCore.Joint: SCNNode], legLength: Double) {
         let frames = AutoRig.bindFrames(skeleton)
         let root = SCNNode(); root.name = "digital-double"
-        var nodes: [Joint: SCNNode] = [:]
+        var nodes: [JarvisCore.Joint: SCNNode] = [:]
         for j in BindSkeleton.order {
             let f = frames[j]!, n = SCNNode(); n.name = j.rawValue
             n.simdPosition = SIMD3<Float>(Float(f.localPosition.x), Float(f.localPosition.y), Float(f.localPosition.z))

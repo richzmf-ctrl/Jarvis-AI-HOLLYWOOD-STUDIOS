@@ -56,15 +56,7 @@ struct WorldsView: View {
                     Text("Action: " + recipe.actions.map { "\(recipe.characters[$0.character].name) \($0.verb.rawValue)" }.joined(separator: ", ")).font(.caption2)
                     Text("Camera: " + recipe.camera.map(\.shot.rawValue).joined(separator: " → ")).font(.caption2)
                     ForEach(recipe.notes, id: \.self) { Text($0).font(.caption2).foregroundStyle(.secondary) }
-                    if let base = baseRecipe, !clones.isEmpty {
-                        Text("Cast").font(.subheadline.bold())
-                        ForEach(base.characters.indices, id: \.self) { i in
-                            Picker("\(base.characters[i].name) played by", selection: Binding(get: { assignments[i] ?? "" }, set: { assignments[i] = $0.isEmpty ? nil : $0; applyCast() })) {
-                                Text("3D actor").tag("")
-                                ForEach(clones) { c in Text("\(c.name) (clone)").tag(c.id) }
-                            }.font(.caption)
-                        }
-                    }
+                    castSection
                     ForEach(world.scanErrors.sorted(by: { $0.key < $1.key }), id: \.key) { e in
                         Text("Clone for actor \(e.key + 1) unavailable (\(e.value)); using a 3D actor.").font(.caption2).foregroundStyle(.orange)
                     }
@@ -90,6 +82,21 @@ struct WorldsView: View {
                 } catch { captureStatus = "Motion capture failed: \(error)" }
             }
         }
+    }
+
+    @ViewBuilder private var castSection: some View {
+        if let base = baseRecipe, !clones.isEmpty {
+            Text("Cast").font(.subheadline.bold())
+            ForEach(base.characters.indices, id: \.self) { i in castPicker(i, name: base.characters[i].name) }
+        }
+    }
+
+    private func castPicker(_ i: Int, name: String) -> some View {
+        let binding = Binding<String>(get: { assignments[i] ?? "" }, set: { assignments[i] = $0.isEmpty ? nil : $0; applyCast() })
+        return Picker("\(name) played by", selection: binding) {
+            Text("3D actor").tag("")
+            ForEach(clones) { c in Text("\(c.name) (clone)").tag(c.id) }
+        }.font(.caption)
     }
 
     private func plan() {

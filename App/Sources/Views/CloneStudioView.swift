@@ -85,8 +85,12 @@ struct CloneStudioView: View {
     @State private var consentKind = 0            // 0 none, 1 me, 2 written consent
     @State private var consentNote = ""
     // photo clone
-    @State private var frontItem: PhotosPickerItem?, backItem: PhotosPickerItem?, sideItem: PhotosPickerItem?
-    @State private var front: CGImage?, back: CGImage?, side: CGImage?
+    @State private var frontItem: PhotosPickerItem?
+    @State private var backItem: PhotosPickerItem?
+    @State private var sideItem: PhotosPickerItem?
+    @State private var front: CGImage?
+    @State private var back: CGImage?
+    @State private var side: CGImage?
     // video & scan
     @State private var turnItem: PhotosPickerItem?
     @State private var scanItems: [PhotosPickerItem] = []
@@ -106,67 +110,12 @@ struct CloneStudioView: View {
 
     var body: some View {
         ScreenScaffold(title: "Digital Actor Clone") {
-            Card(title: "1 · Who is being cloned?") {
-                TextField("Actor name (credits)", text: $name)
-                Stepper(String(format: "Height %.0f cm", heightCm), value: $heightCm, in: 100...230, step: 1)
-                Picker("Consent", selection: $consentKind) {
-                    Text("Choose…").tag(0); Text("This is me").tag(1); Text("Written consent").tag(2)
-                }.pickerStyle(.segmented)
-                if consentKind == 2 { TextField("Who consented, how and when (e.g. signed release, date)", text: $consentNote) }
-                Text("Clones are only made of you or of people who gave written consent. Clones of celebrities or anyone else without consent are not allowed. Everything stays on this iPhone.")
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
-            Card(title: "2a · Photo Clone (any iPhone)") {
-                Text("One head-to-toe front photo is enough; add back and side photos for a more accurate clone. Stand straight, arms slightly away from the body, plain background if possible.")
-                    .font(.caption2)
-                HStack(spacing: 8) {
-                    photoSlot("Front *", $frontItem, front)
-                    photoSlot("Back", $backItem, back)
-                    photoSlot("Side", $sideItem, side)
-                }
-                Button(busy ? "Working…" : "Build Photo Clone") { buildFromPhotos() }.jarvisButton().disabled(front == nil || !consentOK || busy)
-            }
-            Card(title: "2b · Turn-around Video Clone") {
-                Text("Film the person turning slowly 360° in place (or walk around them), whole body in frame. J.A.R.V.I.S. picks the best front, back and side frames.")
-                    .font(.caption2)
-                PhotosPicker("Choose turn-around video", selection: $turnItem, matching: .videos).disabled(!consentOK || busy)
-            }
-            Card(title: "2c · True 3D Scan (photogrammetry)") {
-                Text("For the most realistic clone: 20–200 overlapping photos taken all around the person (who stays perfectly still), or a slow walk-around video. Reconstructed on device with Apple Photogrammetry.")
-                    .font(.caption2)
-                if PhotoCloneBuilder.photogrammetrySupported {
-                    PhotosPicker("Choose 20+ photos and/or a walk-around video", selection: $scanItems, maxSelectionCount: 200, matching: .any(of: [.images, .videos]))
-                        .disabled(!consentOK || busy)
-                    if ObjectCaptureSession.isSupported {
-                        Button("Guided LiDAR capture (Object Capture)") { capturing = true; capture.start() }.jarvisButton(false).disabled(!consentOK || busy)
-                    }
-                } else {
-                    Text("Photogrammetry isn't supported on this device — use the Photo or Video Clone.").font(.caption).foregroundStyle(.orange)
-                }
-                Button("Import USDZ scan (Polycam, Scaniverse…)") { importing = true }.jarvisButton(false).disabled(!consentOK || busy)
-            }
-            if let p = progress { ProgressView(status, value: p) } else if !status.isEmpty { Text(status).font(.caption) }
-            Card(title: "3 · Your clone cast") {
-                if clones.isEmpty { Text("No clones yet.").font(.caption) }
-                ForEach(clones) { c in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(c.name).font(.headline)
-                            Text("\(c.method.rawValue) · \(Int(c.heightM * 100)) cm · \(c.consent == .isMe ? "self" : "consent: \(c.consentNote)")").font(.caption2)
-                        }
-                        Spacer()
-                        Button("Preview") { preview(c) }.font(.caption)
-                        Button(role: .destructive) { try? CloneStore.shared.remove(c.id); clones = CloneStore.shared.all() } label: { Image(systemName: "trash") }
-                    }
-                }
-                if let previewWorld, let playback {
-                    SceneView(scene: previewWorld.scene, pointOfView: previewWorld.cameraNode, options: [.allowsCameraControl], delegate: playback)
-                        .frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 12))
-                    Text(previewReport).font(.caption2)
-                }
-                Text("Cast clones in Worlds › Cast. Clones are textured, auto-rigged 3D bodies: realistic proportions, colours and photo texture; no facial animation or cloth simulation. Photo/Video Clones approximate depth from silhouettes; photogrammetry scans capture true shape.")
-                    .font(.caption2).foregroundStyle(.secondary)
-            }
+            identityCard
+            photoCard
+            videoCard
+            scanCard
+            statusRow
+            castCard
         }
         .onChange(of: frontItem) { _, i in load(i) { front = $0 } }
         .onChange(of: backItem) { _, i in load(i) { back = $0 } }
@@ -175,6 +124,85 @@ struct CloneStudioView: View {
         .onChange(of: scanItems) { _, items in if !items.isEmpty { photogrammetry(items) } }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.usdz]) { r in if case .success(let u) = r { importScan(u) } }
         .fullScreenCover(isPresented: $capturing) { captureCover }
+    }
+
+    @ViewBuilder private var identityCard: some View {
+        Card(title: "1 · Who is being cloned?") {
+            TextField("Actor name (credits)", text: $name)
+            Stepper(String(format: "Height %.0f cm", heightCm), value: $heightCm, in: 100...230, step: 1)
+            Picker("Consent", selection: $consentKind) {
+                Text("Choose…").tag(0); Text("This is me").tag(1); Text("Written consent").tag(2)
+            }.pickerStyle(.segmented)
+            if consentKind == 2 { TextField("Who consented, how and when (e.g. signed release, date)", text: $consentNote) }
+            Text("Clones are only made of you or of people who gave written consent. Clones of celebrities or anyone else without consent are not allowed. Everything stays on this iPhone.")
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var photoCard: some View {
+        Card(title: "2a · Photo Clone (any iPhone)") {
+            Text("One head-to-toe front photo is enough; add back and side photos for a more accurate clone. Stand straight, arms slightly away from the body, plain background if possible.")
+                .font(.caption2)
+            HStack(spacing: 8) {
+                photoSlot("Front *", $frontItem, front)
+                photoSlot("Back", $backItem, back)
+                photoSlot("Side", $sideItem, side)
+            }
+            Button(busy ? "Working…" : "Build Photo Clone") { buildFromPhotos() }.jarvisButton().disabled(front == nil || !consentOK || busy)
+        }
+    }
+
+    @ViewBuilder private var videoCard: some View {
+        Card(title: "2b · Turn-around Video Clone") {
+            Text("Film the person turning slowly 360° in place (or walk around them), whole body in frame. J.A.R.V.I.S. picks the best front, back and side frames.")
+                .font(.caption2)
+            PhotosPicker("Choose turn-around video", selection: $turnItem, matching: .videos).disabled(!consentOK || busy)
+        }
+    }
+
+    @ViewBuilder private var scanCard: some View {
+        Card(title: "2c · True 3D Scan (photogrammetry)") {
+            Text("For the most realistic clone: 20–200 overlapping photos taken all around the person (who stays perfectly still), or a slow walk-around video. Reconstructed on device with Apple Photogrammetry.")
+                .font(.caption2)
+            if PhotoCloneBuilder.photogrammetrySupported {
+                PhotosPicker("Choose 20+ photos and/or a walk-around video", selection: $scanItems, maxSelectionCount: 200, matching: .any(of: [.images, .videos]))
+                    .disabled(!consentOK || busy)
+                if ObjectCaptureSession.isSupported {
+                    Button("Guided LiDAR capture (Object Capture)") { capturing = true; capture.start() }.jarvisButton(false).disabled(!consentOK || busy)
+                }
+            } else {
+                Text("Photogrammetry isn't supported on this device — use the Photo or Video Clone.").font(.caption).foregroundStyle(.orange)
+            }
+            Button("Import USDZ scan (Polycam, Scaniverse…)") { importing = true }.jarvisButton(false).disabled(!consentOK || busy)
+        }
+    }
+
+    @ViewBuilder private var statusRow: some View {
+        if let p = progress { ProgressView(status, value: p) } else if !status.isEmpty { Text(status).font(.caption) }
+    }
+
+    @ViewBuilder private var castCard: some View {
+        Card(title: "3 · Your clone cast") {
+            if clones.isEmpty { Text("No clones yet.").font(.caption) }
+            ForEach(clones) { c in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(c.name).font(.headline)
+                        Text("\(c.method.rawValue) · \(Int(c.heightM * 100)) cm · \(c.consent == .isMe ? "self" : "consent: \(c.consentNote)")").font(.caption2)
+                    }
+                    Spacer()
+                    Button("Preview") { preview(c) }.font(.caption)
+                    Button(role: .destructive) { try? CloneStore.shared.remove(c.id); clones = CloneStore.shared.all() } label: { Image(systemName: "trash") }
+                }
+            }
+            if let previewWorld, let playback {
+                SceneView(scene: previewWorld.scene, pointOfView: previewWorld.cameraNode, options: [.allowsCameraControl], delegate: playback)
+                    .frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 12))
+                Text(previewReport).font(.caption2)
+            }
+            Text("Cast clones in Worlds › Cast. Clones are textured, auto-rigged 3D bodies: realistic proportions, colours and photo texture; no facial animation or cloth simulation. Photo/Video Clones approximate depth from silhouettes; photogrammetry scans capture true shape.")
+                .font(.caption2).foregroundStyle(.secondary)
+        }
     }
 
     private func photoSlot(_ label: String, _ item: Binding<PhotosPickerItem?>, _ img: CGImage?) -> some View {

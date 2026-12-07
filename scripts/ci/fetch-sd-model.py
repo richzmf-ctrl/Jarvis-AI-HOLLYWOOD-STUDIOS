@@ -5,6 +5,7 @@ import hashlib, os, sys, zipfile
 from huggingface_hub import HfApi, hf_hub_download, snapshot_download
 
 repo, dest = sys.argv[1], sys.argv[2]
+prefer = sys.argv[3].lower() if len(sys.argv) > 3 and sys.argv[3] else ""
 files = HfApi().list_repo_files(repo)
 print(f"{repo}: {len(files)} files", file=sys.stderr)
 for f in files[:80]: print("  ", f, file=sys.stderr)
@@ -14,6 +15,7 @@ def folder_score(prefix):
     if "compiled" in p: s += 4
     if "split_einsum" in p or "split-einsum" in p: s += 2
     if "controlnet" in p or "packages" in p: s -= 10
+    if prefer and prefer in p: s += 20
     return s
 
 # Case 1: unpacked resource folders (contain Unet*.mlmodelc/… and merges.txt)

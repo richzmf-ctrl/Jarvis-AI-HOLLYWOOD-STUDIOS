@@ -8,7 +8,7 @@ enum Packs {
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u
     }
     static func manager(_ model: AppModel) -> PackManager {
-        PackManager(store: model.store, forge: model.forge, root: root, appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.0")
+        PackManager(store: model.store, forge: model.forge, root: root, appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0")
     }
 }
 

@@ -3,6 +3,7 @@ import Foundation
 import JarvisCore
 import JarvisApple
 import SceneKit
+import AppKit
 
 let args = CommandLine.arguments
 let outDir = args.firstIndex(of: "--out").map { args[$0 + 1] } ?? "world-output"
@@ -45,8 +46,8 @@ for (k, p) in prompts.enumerated() {
 try JSONSerialization.data(withJSONObject: report, options: .prettyPrinted).write(to: out.appendingPathComponent("world-report.json"))
 
 // MARK: digital double — synthetic stand-in scan (no real person) through the full scan → auto-rig → perform pipeline.
-func standInScan(to dir: URL) -> URL? {
-    let s = SCNScene(), body = SCNNode()
+func standInBody() -> SCNNode {
+    let body = SCNNode()
     func m(_ r: Double, _ g: Double, _ b: Double) -> SCNMaterial { let x = SCNMaterial(); x.diffuse.contents = CGColor(srgbRed: r, green: g, blue: b, alpha: 1); return x }
     let skin = m(0.78, 0.6, 0.48), shirt = m(0.15, 0.3, 0.6), pants = m(0.12, 0.12, 0.14), dark = m(0.05, 0.05, 0.05)
     func add(_ g: SCNGeometry, _ mat: SCNMaterial, _ p: (Double, Double, Double), rotZ: Double = 0, scale: (Double, Double, Double) = (1, 1, 1)) {
@@ -72,6 +73,12 @@ func standInScan(to dir: URL) -> URL? {
         add(SCNBox(width: 0.1, height: 0.07, length: 0.25, chamferRadius: 0.02), dark, (side * 0.1, 0.035, 0.05))
     }
     _ = H
+    add(SCNBox(width: 0.3, height: 0.05, length: 0.02, chamferRadius: 0), m(0.85, 0.12, 0.1), (0, 1.25, 0.11))    // red chest stripe (front)
+    add(SCNBox(width: 0.26, height: 0.32, length: 0.06, chamferRadius: 0.03), m(0.1, 0.55, 0.2), (0, 1.2, -0.12))  // green backpack (back)
+    return body
+}
+func standInScan(to dir: URL) -> URL? {
+    let s = SCNScene(), body = standInBody()
     body.eulerAngles.y = .pi / 2   // the "scan" faces +x: the pipeline must find the front itself
     s.rootNode.addChildNode(body)
     for ext in ["usdz", "scn"] {
@@ -102,3 +109,63 @@ if let scan = standInScan(to: out) {
     }
     try JSONSerialization.data(withJSONObject: doubleReport, options: .prettyPrinted).write(to: out.appendingPathComponent("double-report.json"))
 } else { print("Could not export a stand-in scan"); exit(1) }
+
+
+// MARK: Digital Actor Clone from photos + turn-around video of the stand-in (no real person).
+func photoStudio(_ body: SCNNode) -> (SCNScene, SCNNode, SCNRenderer) {
+    let sc = SCNScene(); sc.background.contents = NSColor(white: 0.86, alpha: 1)
+    sc.rootNode.addChildNode(body)
+    let amb = SCNNode(); amb.light = SCNLight(); amb.light!.type = .ambient; amb.light!.intensity = 500; sc.rootNode.addChildNode(amb)
+    let key = SCNNode(); key.light = SCNLight(); key.light!.type = .directional; key.light!.intensity = 800; key.eulerAngles = SCNVector3(-0.4, 0.5, 0); sc.rootNode.addChildNode(key)
+    let fill = SCNNode(); fill.light = SCNLight(); fill.light!.type = .directional; fill.light!.intensity = 400; fill.eulerAngles = SCNVector3(-0.3, 3.4, 0); sc.rootNode.addChildNode(fill)
+    let cam = SCNNode(); cam.camera = SCNCamera(); cam.camera!.fieldOfView = 22; cam.camera!.zFar = 50
+    sc.rootNode.addChildNode(cam)
+    let r = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil); r.scene = sc; r.pointOfView = cam
+    return (sc, cam, r)
+}
+func shoot(_ r: SCNRenderer, _ cam: SCNNode, from p: SCNVector3) -> CGImage {
+    cam.position = p; cam.look(at: SCNVector3(0, 0.9, 0))
+    let im = r.snapshot(atTime: 0, with: CGSize(width: 720, height: 1280), antialiasingMode: .multisampling4X)
+    return im.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+}
+func renderCloneWorld(_ model: URL, label: String) throws {
+    var recipe = WorldDirector.plan(prompt: "Two warriors fight on a snowy mountain at sunset")
+    recipe.duration = 5; recipe.characters[0].scanFile = model.path; recipe.sanitise()
+    let world = WorldScene(recipe: recipe)
+    if let e = world.scanErrors[0] { print("\(label): rig failed — \(e)"); exit(1) }
+    print("\(label) rig: \(world.scanReports[0]!)")
+    let h = width * 9 / 16
+    let sink = TappingSink(try AVFrameSink(url: out.appendingPathComponent("\(label).mp4"), width: width, height: h, fps: 24), label: label, every: 30)
+    _ = try world.render(to: sink, width: width, height: h, fps: 24) { _ in }
+}
+do {
+    let body = standInBody()
+    let (_, cam, r) = photoStudio(body)
+    let front = shoot(r, cam, from: SCNVector3(0, 0.9, 9.5)), back = shoot(r, cam, from: SCNVector3(0, 0.9, -9.5)), side = shoot(r, cam, from: SCNVector3(9.5, 0.9, 0))
+    for (n, im) in [("photo-front", front), ("photo-back", back), ("photo-side", side)] { DebugThumbnail.print(ImageBridge.rgba(im, maxSide: 240), label: n, maxSide: 240) }
+    let c0 = Date()
+    let res = try PhotoCloneBuilder.build(.init(front: front, back: back, side: side), heightM: 1.75, outDir: out.appendingPathComponent("clone-photos"))
+    print("Photo clone: \(res.vertices) verts, \(res.triangles) tris, model \(res.modelURL.lastPathComponent), masks \(res.maskMethods), built in \(String(format: "%.1f", Date().timeIntervalSince(c0))) s")
+    res.notes.forEach { print("  note: \($0)") }
+    DebugThumbnail.print(ImageBridge.rgba(try ImageBridge.load(res.textureURL), maxSide: 240), label: "clone-atlas", maxSide: 240)
+    // Store in a clone library, delete the build folder, and render from the library copy (relocation test).
+    let lib = CloneLibrary(root: out.appendingPathComponent("Clones"))
+    let stored = try lib.add(name: "Stand-in", heightM: 1.75, consent: .isMe, consentNote: "", method: .photos, modelAt: res.modelURL, notes: res.notes)
+    try FileManager.default.removeItem(at: out.appendingPathComponent("clone-photos"))
+    try renderCloneWorld(lib.modelURL(stored), label: "clone-photos")
+
+    // Turn-around video: the stand-in turns 360° in 3 s.
+    let videoURL = out.appendingPathComponent("turnaround.mp4")
+    let vs = try AVFrameSink(url: videoURL, width: 720, height: 1280, fps: 24)
+    for f in 0..<72 {
+        body.eulerAngles.y = CGFloat(Double(f) / 72 * 2 * .pi)
+        try vs.append(ImageBridge.rgba(shoot(r, cam, from: SCNVector3(0, 0.9, 9.5))), index: f)
+    }
+    _ = try vs.finish(audio: nil)
+    let v = try await PhotoCloneBuilder.views(fromVideo: videoURL, samples: 36)
+    print("Turn-around video: picked front frame \(v.picked.front), back \(v.picked.back.map(String.init) ?? "none"), side \(v.picked.side.map(String.init) ?? "none") of 36")
+    let res2 = try PhotoCloneBuilder.build(v.photos, heightM: 1.75, outDir: out.appendingPathComponent("clone-video"))
+    print("Video clone: \(res2.vertices) verts, masks \(res2.maskMethods)")
+    try renderCloneWorld(res2.modelURL, label: "clone-video")
+    print("Photogrammetry (20+ photo true scan) supported on this machine: \(PhotoCloneBuilder.photogrammetrySupported)")
+} catch { print("Photo clone failed: \(error)"); exit(1) }

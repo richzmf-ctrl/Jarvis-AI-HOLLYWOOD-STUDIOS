@@ -57,7 +57,7 @@ public final class ScannedActor {
     public init(url: URL, heightM: Double) throws {
         let scn: SCNScene
         do { scn = try SCNScene(url: url, options: [.checkConsistency: false]) } catch { throw ScanError.unreadable(error.localizedDescription) }
-        var raw = Self.flatten(scn.rootNode)
+        var raw = Self.flatten(scn.rootNode, modelDir: url.deletingLastPathComponent())
         guard !raw.parts.isEmpty else { throw ScanError.noTriangles }
         guard raw.positions.count <= 400_000 else { throw ScanError.tooLarge(raw.positions.count) }
         Self.makeUpright(&raw)
@@ -195,7 +195,7 @@ public final class ScannedActor {
         return out
     }
 
-    static func flatten(_ root: SCNNode) -> Raw {
+    static func flatten(_ root: SCNNode, modelDir: URL? = nil) -> Raw {
         var r = Raw(positions: [], normals: [], uvs: [], parts: [])
         var allNormals = true, allUVs = true
         root.enumerateHierarchy { node, _ in
@@ -217,12 +217,24 @@ public final class ScannedActor {
                 let tri = triangles(e)
                 guard !tri.isEmpty else { continue }
                 let mat = g.materials.isEmpty ? SCNMaterial() : g.materials[ei % g.materials.count]
-                r.parts.append(Part(indices: tri.map { $0 + base }, material: mat.copy() as! SCNMaterial))
+                let m2 = mat.copy() as! SCNMaterial; relink(m2, modelDir)
+                r.parts.append(Part(indices: tri.map { $0 + base }, material: m2))
             }
         }
         if !allNormals { r.normals = nil }
         if !allUVs && (r.uvs?.allSatisfy { $0 == .zero } ?? true) { r.uvs = nil }
         return r
+    }
+
+    /// Texture references that no longer resolve (model moved) are re-pointed to a same-named file beside the model.
+    static func relink(_ m: SCNMaterial, _ dir: URL?) {
+        guard let dir else { return }
+        for p in [m.diffuse, m.normal, m.roughness, m.metalness, m.ambientOcclusion] {
+            let url: URL? = (p.contents as? URL) ?? (p.contents as? String).map { URL(fileURLWithPath: $0) }
+            guard let u = url, u.isFileURL, !FileManager.default.fileExists(atPath: u.path) else { continue }
+            let local = dir.appendingPathComponent(u.lastPathComponent)
+            if FileManager.default.fileExists(atPath: local.path) { p.contents = local }
+        }
     }
 
     /// Scans from some apps are Z-up; rotate so the longest axis (a standing person's height) is +Y.

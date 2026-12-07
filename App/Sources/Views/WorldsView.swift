@@ -22,6 +22,9 @@ struct WorldsView: View {
     @State private var useScript = false
     @State private var sceneText = "EXT. SNOWY MOUNTAIN PASS - NIGHT\n\nNOVA and KAI walk through the blizzard.\n\nNOVA\nKeep moving.\n"
     @State private var recipe: WorldRecipe?
+    @State private var baseRecipe: WorldRecipe?
+    @State private var assignments: [Int: String] = [:]
+    @State private var clones: [ActorClone] = []
     @State private var world: WorldScene?
     @State private var playback: WorldPlayback?
     @State private var planning = false
@@ -53,7 +56,18 @@ struct WorldsView: View {
                     Text("Action: " + recipe.actions.map { "\(recipe.characters[$0.character].name) \($0.verb.rawValue)" }.joined(separator: ", ")).font(.caption2)
                     Text("Camera: " + recipe.camera.map(\.shot.rawValue).joined(separator: " → ")).font(.caption2)
                     ForEach(recipe.notes, id: \.self) { Text($0).font(.caption2).foregroundStyle(.secondary) }
-                    if let e = world.scanErrors[0] { Text("Digital double unavailable (\(e)); using a 3D actor.").font(.caption2).foregroundStyle(.orange) }
+                    if let base = baseRecipe, !clones.isEmpty {
+                        Text("Cast").font(.subheadline.bold())
+                        ForEach(base.characters.indices, id: \.self) { i in
+                            Picker("\(base.characters[i].name) played by", selection: Binding(get: { assignments[i] ?? "" }, set: { assignments[i] = $0.isEmpty ? nil : $0; applyCast() })) {
+                                Text("3D actor").tag("")
+                                ForEach(clones) { c in Text("\(c.name) (clone)").tag(c.id) }
+                            }.font(.caption)
+                        }
+                    }
+                    ForEach(world.scanErrors.sorted(by: { $0.key < $1.key }), id: \.key) { e in
+                        Text("Clone for actor \(e.key + 1) unavailable (\(e.value)); using a 3D actor.").font(.caption2).foregroundStyle(.orange)
+                    }
                     PhotosPicker("Act it out: pick a video of you (full body)", selection: $motionItem, matching: .videos).font(.caption)
                     if !captureStatus.isEmpty { Text(captureStatus).font(.caption2) }
                     Picker("Quality", selection: $quality) { Text("Draft 640p").tag(0); Text("HD 720p").tag(1); Text("Full HD 1080p").tag(2) }.pickerStyle(.segmented)
@@ -89,10 +103,25 @@ struct WorldsView: View {
             } else if script { r = WorldDirector.plan(scene: text) }
             else { r = await WorldDirector.plan(prompt: text, cast: [], model: LocalModels.bestLanguageModel()) }
             r.sanitise()
-            DigitalDoubleProfile.cast(into: &r)
+            let lib = CloneStore.shared.all()
+            await MainActor.run {
+                clones = lib; baseRecipe = r; videoURL = nil
+                // Default: the owner's own clone plays the lead.
+                assignments = lib.first(where: { $0.consent == .isMe }).map { [0: $0.id] } ?? [:]
+                applyCast()
+            }
+        }
+    }
+
+    private func applyCast() {
+        guard var r = baseRecipe else { return }
+        CloneStore.shared.cast(into: &r, assignments: assignments, relativeTo: CloneStore.docs)
+        let c = capture
+        planning = true
+        Task.detached(priority: .userInitiated) {
             let w = WorldScene(recipe: r)
-            if let c = capture { w.mocap[0] = c }
-            await MainActor.run { recipe = r; world = w; playback = WorldPlayback(world: w); planning = false; videoURL = nil }
+            if let c { w.mocap[0] = c }
+            await MainActor.run { recipe = r; world = w; playback = WorldPlayback(world: w); planning = false }
         }
     }
 

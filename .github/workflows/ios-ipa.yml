@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  APP_VERSION: "0.2.0"
-  IPA_NAME: ZMF-Hollywood-Studios-V0.2.0.ipa
+  APP_VERSION: "0.3.0"
+  IPA_NAME: ZMF-Hollywood-Studios-V0.3.0.ipa
 
 jobs:
   core-tests:
@@ -61,7 +61,7 @@ jobs:
           retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
-          name: ZMF-Hollywood-Studios-V0.2.0-ipa
+          name: ZMF-Hollywood-Studios-V0.3.0-ipa
           path: build/${{ env.IPA_NAME }}
           retention-days: 90
       - name: Publish pre-release download page

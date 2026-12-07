@@ -100,3 +100,29 @@ final class ClearanceTests: XCTestCase {
         XCTAssertGreaterThan(c.clearance(mid.x + 20, mid.z), 15)
     }
 }
+
+final class AutoRigTests: XCTestCase {
+    func testWeightsBindLimbsToTheRightBones() {
+        let s = BindSkeleton.proportional(height: 1.8)
+        let lElbow = s.joints[.lElbow]!, lWrist = s.wristL, lKnee = s.joints[.lKnee]!, rKnee = s.joints[.rKnee]!
+        let samples = [lElbow + (lWrist - lElbow) * 0.5, Vec3(0, 1.38, 0.08), s.joints[.lKnee]! + Vec3(0, -0.2, 0), rKnee + Vec3(0, 0.15, 0), Vec3(0, 1.7, 0)]
+        let (idx, w) = AutoRig.weights(vertices: samples, skeleton: s)
+        func main(_ i: Int) -> Joint { BindSkeleton.order[idx[i][w[i].firstIndex(of: w[i].max()!)!]] }
+        XCTAssertEqual(main(0), .lElbow); XCTAssertEqual(main(1), .chest); XCTAssertEqual(main(2), .lKnee)
+        XCTAssertEqual(main(3), .rHip); XCTAssertEqual(main(4), .head)
+        for ws in w { XCTAssertEqual(ws.reduce(0, +), 1, accuracy: 1e-9) }
+        XCTAssertFalse(idx[2].contains { [.rHip, .rKnee, .rAnkle].contains(BindSkeleton.order[$0]) }, "left shin never binds to the right leg")
+        _ = lKnee
+    }
+
+    func testNormalisationAndKeypointSkeleton() {
+        let verts = [Vec3(10, 5, 3), Vec3(10.4, 6.9, 3.3), Vec3(9.6, 5.2, 2.9)]
+        let n = AutoRig.normalisation(vertices: verts, targetHeight: 1.75)
+        let top = verts[1] * n.scale + n.offset
+        XCTAssertEqual(top.y, 1.75, accuracy: 1e-9); XCTAssertEqual((verts[0] * n.scale + n.offset).y, 0, accuracy: 1e-9)
+        let s = BindSkeleton.fromKeypoints([.leftShoulder: (0.25, 1.45), .rightShoulder: (-0.25, 1.45), .leftHip: (0.1, 0.95), .rightHip: (-0.1, 0.95), .neck: (0, 1.5)],
+                                           height: 1.8, depthAt: { _, _ in 0.02 })
+        XCTAssertEqual(s.joints[.lShoulder]!.x, 0.25); XCTAssertEqual(s.joints[.hips]!.y, 0.986, accuracy: 0.01)
+        XCTAssertEqual(s.joints[.neck]!.z, 0.02)
+    }
+}

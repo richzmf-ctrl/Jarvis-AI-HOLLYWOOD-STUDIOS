@@ -1,6 +1,7 @@
 #if canImport(AVFoundation)
 import AVFoundation
 import CoreVideo
+import CoreImage
 import JarvisCore
 
 /// Writes rendered frames to H.264 with AVAssetWriter, then muxes the dialogue audio (AAC).
@@ -41,6 +42,17 @@ public final class AVFrameSink: FrameSink {
             }
         }
         CVPixelBufferUnlockBaseAddress(buf, [])
+        guard adaptor.append(buf, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: CMTimeScale(fps.rounded()))) else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
+    }
+
+    /// GPU path: renders a Core Image frame straight into the encoder's pixel buffer.
+    public func append(_ image: CIImage, index: Int, context: CIContext) throws {
+        while !input.isReadyForMoreMediaData { Thread.sleep(forTimeInterval: 0.002) }
+        var pb: CVPixelBuffer?
+        CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &pb)
+        guard let buf = pb else { throw CocoaError(.fileWriteUnknown) }
+        // Core Image's origin is bottom-left; the pixel buffer is rendered upright by CIContext.
+        context.render(image, to: buf, bounds: CGRect(x: 0, y: 0, width: width, height: height), colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
         guard adaptor.append(buf, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: CMTimeScale(fps.rounded()))) else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
     }
 

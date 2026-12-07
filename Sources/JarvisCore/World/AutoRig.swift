@@ -136,3 +136,91 @@ public enum AutoRig {
         return (k, Vec3(-(lo.x + hi.x) / 2 * k, -lo.y * k, -(lo.z + hi.z) / 2 * k))
     }
 }
+
+/// Minimal unit quaternion (w, x, y, z) for rig maths that must run on every platform.
+public struct Quat: Codable, Equatable, Sendable {
+    public var w: Double, x: Double, y: Double, z: Double
+    public init(w: Double, x: Double, y: Double, z: Double) { self.w = w; self.x = x; self.y = y; self.z = z }
+    public static let identity = Quat(w: 1, x: 0, y: 0, z: 0)
+    public init(axis: Vec3, angle: Double) {
+        let a = axis.normalized, s = sin(angle / 2)
+        self.init(w: cos(angle / 2), x: a.x * s, y: a.y * s, z: a.z * s)
+    }
+    /// Shortest rotation taking unit direction `a` to unit direction `b`.
+    public init(from a: Vec3, to b: Vec3) {
+        let u = a.normalized, v = b.normalized, d = max(-1, min(1, u.dot(v)))
+        if d > 1 - 1e-9 { self = .identity; return }
+        if d < -1 + 1e-9 {
+            let ortho = abs(u.x) < 0.9 ? Vec3(1, 0, 0) : Vec3(0, 1, 0)
+            self.init(axis: u.cross(ortho), angle: .pi); return
+        }
+        self.init(axis: u.cross(v), angle: acos(d))
+    }
+    /// SceneKit eulerAngles (pitch x, yaw y, roll z), applied roll first, then yaw, then pitch: R = Rx · Ry · Rz.
+    public init(sceneKitEuler e: Vec3) {
+        self = Quat(axis: Vec3(1, 0, 0), angle: e.x) * Quat(axis: Vec3(0, 1, 0), angle: e.y) * Quat(axis: Vec3(0, 0, 1), angle: e.z)
+    }
+    public static func * (a: Quat, b: Quat) -> Quat {
+        Quat(w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+             x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+             y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+             z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w)
+    }
+    public var inverse: Quat { Quat(w: w, x: -x, y: -y, z: -z) }
+    public func rotate(_ v: Vec3) -> Vec3 {
+        let q = self * Quat(w: 0, x: v.x, y: v.y, z: v.z) * inverse
+        return Vec3(q.x, q.y, q.z)
+    }
+}
+
+/// Bind pose for a skinned scan: each joint's world rotation maps the animation rest direction of its bone onto the
+/// scan's actual bone direction, so the standard J.A.R.V.I.S. joint angles (limbs hang down at zero) retarget the scan.
+public struct BindFrame: Equatable, Sendable {
+    public var worldPosition: Vec3, worldRotation: Quat
+    /// Transform relative to the parent joint (the root for hips).
+    public var localPosition: Vec3, localRotation: Quat
+}
+
+extension AutoRig {
+    public static func bindFrames(_ s: BindSkeleton) -> [Joint: BindFrame] {
+        var out: [Joint: BindFrame] = [:]
+        let trunk: Set<Joint> = [.hips, .spine, .chest, .neck, .head]
+        for j in BindSkeleton.order {
+            let p = s.joints[j]!
+            let rot = trunk.contains(j) ? Quat.identity : Quat(from: BindSkeleton.restDirection(j), to: s.boneEnd(j) - p)
+            if let par = BindSkeleton.parent[j], let pf = out[par] {
+                let inv = pf.worldRotation.inverse
+                out[j] = BindFrame(worldPosition: p, worldRotation: rot, localPosition: inv.rotate(p - pf.worldPosition), localRotation: inv * rot)
+            } else {
+                out[j] = BindFrame(worldPosition: p, worldRotation: rot, localPosition: p, localRotation: rot)
+            }
+        }
+        return out
+    }
+
+    /// Forward kinematics: world (position, rotation) of each joint for local Euler angles (SceneKit convention),
+    /// keeping bind local positions. `hipsPosition` overrides the hips' local position (the animation sets it).
+    public static func pose(_ frames: [Joint: BindFrame], euler: [Joint: Vec3], hipsPosition: Vec3? = nil) -> [Joint: (p: Vec3, r: Quat)] {
+        var out: [Joint: (p: Vec3, r: Quat)] = [:]
+        for j in BindSkeleton.order {
+            let f = frames[j]!, local = Quat(sceneKitEuler: euler[j] ?? Vec3(0, 0, 0))
+            if let par = BindSkeleton.parent[j], let pw = out[par] {
+                out[j] = (pw.p + pw.r.rotate(f.localPosition), pw.r * local)
+            } else {
+                out[j] = (hipsPosition ?? f.localPosition, local)
+            }
+        }
+        return out
+    }
+
+    /// Linear-blend skinning of one bind-pose vertex.
+    public static func skin(_ v: Vec3, indices: [Int], weights: [Double], frames: [Joint: BindFrame], posed: [Joint: (p: Vec3, r: Quat)]) -> Vec3 {
+        var acc = Vec3(0, 0, 0)
+        for (i, w) in zip(indices, weights) where w > 0 {
+            let j = BindSkeleton.order[i], f = frames[j]!, q = posed[j]!
+            let local = f.worldRotation.inverse.rotate(v - f.worldPosition)
+            acc = acc + (q.p + q.r.rotate(local)) * w
+        }
+        return acc
+    }
+}

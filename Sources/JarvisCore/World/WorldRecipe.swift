@@ -31,7 +31,11 @@ public struct WorldRecipe: Codable, Equatable, Sendable {
     }
     public struct Character: Codable, Equatable, Sendable {
         public var name: String; public var appearance: ActorAppearance; public var start: Vec; public var heightM: Double
-        public init(name: String, appearance: ActorAppearance, start: Vec, heightM: Double = 1.75) { self.name = name; self.appearance = appearance; self.start = start; self.heightM = heightM }
+        /// Optional 3D scan (USDZ) of a real person who consented — the owner's digital double. Auto-rigged at build time.
+        public var scanFile: String?
+        public init(name: String, appearance: ActorAppearance, start: Vec, heightM: Double = 1.75, scanFile: String? = nil) {
+            self.name = name; self.appearance = appearance; self.start = start; self.heightM = heightM; self.scanFile = scanFile
+        }
     }
     public struct Action: Codable, Equatable, Sendable {
         public var character: Int; public var verb: Verb; public var to: Vec?; public var start: Double; public var duration: Double

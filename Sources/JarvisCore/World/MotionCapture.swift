@@ -5,13 +5,13 @@ import Foundation
 public struct Vec3: Codable, Equatable, Sendable {
     public var x: Double, y: Double, z: Double
     public init(_ x: Double, _ y: Double, _ z: Double) { self.x = x; self.y = y; self.z = z }
-    static func - (a: Vec3, b: Vec3) -> Vec3 { Vec3(a.x - b.x, a.y - b.y, a.z - b.z) }
-    static func + (a: Vec3, b: Vec3) -> Vec3 { Vec3(a.x + b.x, a.y + b.y, a.z + b.z) }
-    static func * (a: Vec3, k: Double) -> Vec3 { Vec3(a.x * k, a.y * k, a.z * k) }
-    func dot(_ b: Vec3) -> Double { x * b.x + y * b.y + z * b.z }
-    func cross(_ b: Vec3) -> Vec3 { Vec3(y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x) }
-    var length: Double { sqrt(dot(self)) }
-    var normalized: Vec3 { let l = max(1e-9, length); return Vec3(x / l, y / l, z / l) }
+    public static func - (a: Vec3, b: Vec3) -> Vec3 { Vec3(a.x - b.x, a.y - b.y, a.z - b.z) }
+    public static func + (a: Vec3, b: Vec3) -> Vec3 { Vec3(a.x + b.x, a.y + b.y, a.z + b.z) }
+    public static func * (a: Vec3, k: Double) -> Vec3 { Vec3(a.x * k, a.y * k, a.z * k) }
+    public func dot(_ b: Vec3) -> Double { x * b.x + y * b.y + z * b.z }
+    public func cross(_ b: Vec3) -> Vec3 { Vec3(y * b.z - z * b.y, z * b.x - x * b.z, x * b.y - y * b.x) }
+    public var length: Double { sqrt(dot(self)) }
+    public var normalized: Vec3 { let l = max(1e-9, length); return Vec3(x / l, y / l, z / l) }
 }
 
 public enum CaptureJoint: String, Codable, CaseIterable, Sendable {

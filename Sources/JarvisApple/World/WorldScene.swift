@@ -25,6 +25,17 @@ public final class WorldScene {
     var spinners: [SCNNode] = []
     /// Captured performances by character index (owner acts it out; the digital actor performs it).
     public var mocap: [Int: MocapClip] = [:]
+    /// Digital-double scans used for characters (by index), and any scan that failed (the primitive actor is used instead).
+    public private(set) var scanReports: [Int: ScannedActor.Report] = [:]
+    public private(set) var scanErrors: [Int: String] = [:]
+
+    /// Resolves a scan path: absolute paths as-is, relative paths against the app's Documents folder (container paths
+    /// change between app updates, so the app stores relative paths).
+    public static func resolveScan(_ path: String) -> URL {
+        if path.hasPrefix("/") { return URL(fileURLWithPath: path) }
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        return docs.appendingPathComponent(path)
+    }
 
     public init(recipe: WorldRecipe) {
         self.recipe = recipe
@@ -293,7 +304,16 @@ public final class WorldScene {
 
     // MARK: characters
     func buildCharacters() {
-        for c in recipe.characters {
+        for (ci, c) in recipe.characters.enumerated() {
+            if let path = c.scanFile {
+                do {
+                    let actor = try ScannedActor.load(Self.resolveScan(path), heightM: c.heightM)
+                    let rig = actor.makeRig()
+                    scene.rootNode.addChildNode(rig.root)
+                    rigs.append(rig); scanReports[ci] = actor.report
+                    continue
+                } catch { scanErrors[ci] = error.localizedDescription }
+            }
             let H = c.heightM, ap = c.appearance
             let skin = Self.material(Self.color(ap.skin), rough: 0.55)
             let top = Self.material(Self.color(ap.top), rough: 0.75), bottom = Self.material(Self.color(ap.bottom), rough: 0.8)

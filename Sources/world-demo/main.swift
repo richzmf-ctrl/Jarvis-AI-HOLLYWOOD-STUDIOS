@@ -2,6 +2,7 @@
 import Foundation
 import JarvisCore
 import JarvisApple
+import SceneKit
 
 let args = CommandLine.arguments
 let outDir = args.firstIndex(of: "--out").map { args[$0 + 1] } ?? "world-output"
@@ -42,3 +43,62 @@ for (k, p) in prompts.enumerated() {
                    "seconds": recipe.duration, "renderSeconds": secs, "bytes": size])
 }
 try JSONSerialization.data(withJSONObject: report, options: .prettyPrinted).write(to: out.appendingPathComponent("world-report.json"))
+
+// MARK: digital double — synthetic stand-in scan (no real person) through the full scan → auto-rig → perform pipeline.
+func standInScan(to dir: URL) -> URL? {
+    let s = SCNScene(), body = SCNNode()
+    func m(_ r: Double, _ g: Double, _ b: Double) -> SCNMaterial { let x = SCNMaterial(); x.diffuse.contents = CGColor(srgbRed: r, green: g, blue: b, alpha: 1); return x }
+    let skin = m(0.78, 0.6, 0.48), shirt = m(0.15, 0.3, 0.6), pants = m(0.12, 0.12, 0.14), dark = m(0.05, 0.05, 0.05)
+    func add(_ g: SCNGeometry, _ mat: SCNMaterial, _ p: (Double, Double, Double), rotZ: Double = 0, scale: (Double, Double, Double) = (1, 1, 1)) {
+        g.materials = [mat]; let n = SCNNode(geometry: g)
+        n.position = SCNVector3(CGFloat(p.0), CGFloat(p.1), CGFloat(p.2)); n.eulerAngles.z = CGFloat(rotZ)
+        n.scale = SCNVector3(CGFloat(scale.0), CGFloat(scale.1), CGFloat(scale.2)); body.addChildNode(n)
+    }
+    let H = 1.75, a = 35.0 * .pi / 180
+    add(SCNSphere(radius: 0.1), skin, (0, 1.62, 0), scale: (0.9, 1.1, 0.95))                 // head
+    for x in [-0.035, 0.035] { add(SCNSphere(radius: 0.012), dark, (x, 1.65, 0.085)) }        // eyes
+    add(SCNSphere(radius: 0.018), skin, (0, 1.62, 0.1))                                        // nose
+    add(SCNCylinder(radius: 0.045, height: 0.1), skin, (0, 1.49, 0))                           // neck
+    add(SCNCapsule(capRadius: 0.17, height: 0.62), shirt, (0, 1.2, 0), scale: (1.05, 1, 0.6))  // torso
+    add(SCNCapsule(capRadius: 0.14, height: 0.32), pants, (0, 0.92, 0), scale: (1.1, 1, 0.7))  // pelvis
+    for side in [1.0, -1.0] {
+        let sh = (side * 0.2, 1.42), up = 0.3, lo = 0.27
+        let elbow = (sh.0 + side * sin(a) * up, sh.1 - cos(a) * up), wrist = (elbow.0 + side * sin(a) * lo, elbow.1 - cos(a) * lo)
+        add(SCNCapsule(capRadius: 0.05, height: up + 0.08), shirt, ((sh.0 + elbow.0) / 2, (sh.1 + elbow.1) / 2, 0), rotZ: side * a)
+        add(SCNCapsule(capRadius: 0.04, height: lo + 0.06), skin, ((elbow.0 + wrist.0) / 2, (elbow.1 + wrist.1) / 2, 0), rotZ: side * a)
+        add(SCNSphere(radius: 0.05), skin, (wrist.0 + side * sin(a) * 0.06, wrist.1 - cos(a) * 0.06, 0))
+        add(SCNCapsule(capRadius: 0.075, height: 0.46), pants, (side * 0.1, 0.66, 0))
+        add(SCNCapsule(capRadius: 0.06, height: 0.44), pants, (side * 0.1, 0.27, 0))
+        add(SCNBox(width: 0.1, height: 0.07, length: 0.25, chamferRadius: 0.02), dark, (side * 0.1, 0.035, 0.05))
+    }
+    _ = H
+    body.eulerAngles.y = .pi / 2   // the "scan" faces +x: the pipeline must find the front itself
+    s.rootNode.addChildNode(body)
+    for ext in ["usdz", "scn"] {
+        let url = dir.appendingPathComponent("stand-in-double.\(ext)")
+        if s.write(to: url, options: nil, delegate: nil, progressHandler: nil), FileManager.default.fileExists(atPath: url.path) { return url }
+        print("Scan export as .\(ext) failed")
+    }
+    return nil
+}
+if let scan = standInScan(to: out) {
+    print("Stand-in scan written: \(scan.lastPathComponent)")
+    let direct = try ScannedActor(url: scan, heightM: 1.75)
+    print("Scan analysis: \(direct.report)")
+    var doubleReport: [[String: Any]] = []
+    for (k, p) in ["A lone hero walks down a rainy city street at night", "Two warriors fight on a snowy mountain at sunset"].enumerated() {
+        var recipe = WorldDirector.plan(prompt: p)
+        recipe.duration = min(recipe.duration, 6); recipe.characters[0].scanFile = scan.path; recipe.sanitise()
+        let h = width * 9 / 16
+        let world = WorldScene(recipe: recipe)
+        if let e = world.scanErrors[0] { print("Double \(k + 1): scan failed — \(e)"); exit(1) }
+        let url = out.appendingPathComponent("double-\(k + 1).mp4")
+        let sink = TappingSink(try AVFrameSink(url: url, width: width, height: h, fps: 24), label: "double\(k + 1)", every: 24)
+        let r0 = Date()
+        _ = try world.render(to: sink, width: width, height: h, fps: 24) { _ in }
+        let secs = Date().timeIntervalSince(r0)
+        print("Double \(k + 1) '\(p)': scan actor \(world.scanReports[0].map { "\($0.vertices) verts, skeleton \($0.skeletonSource)" } ?? "missing"), rendered in \(String(format: "%.1f", secs)) s")
+        doubleReport.append(["prompt": p, "renderSeconds": secs, "skeleton": world.scanReports[0]?.skeletonSource ?? "none"])
+    }
+    try JSONSerialization.data(withJSONObject: doubleReport, options: .prettyPrinted).write(to: out.appendingPathComponent("double-report.json"))
+} else { print("Could not export a stand-in scan"); exit(1) }

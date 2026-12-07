@@ -126,3 +126,31 @@ final class AutoRigTests: XCTestCase {
         XCTAssertEqual(s.joints[.neck]!.z, 0.02)
     }
 }
+
+final class BindPoseTests: XCTestCase {
+    func testAPoseScanRetargetsToRestConvention() {
+        let s = BindSkeleton.proportional(height: 1.8, armAngleDeg: 40)
+        let frames = AutoRig.bindFrames(s)
+        // Child offsets in bind-local space point along the rest direction (arms hang down at zero angles).
+        let el = frames[.lElbow]!.localPosition
+        XCTAssertEqual(el.x, 0, accuracy: 1e-9); XCTAssertEqual(el.z, 0, accuracy: 1e-9); XCTAssertLessThan(el.y, -0.2)
+        let (idx, w) = AutoRig.weights(vertices: [s.wristL], skeleton: s)
+        // At animation rest (all zero), the A-pose wrist swings down to hang below the shoulder.
+        let rest = AutoRig.pose(frames, euler: [:])
+        let wrist = AutoRig.skin(s.wristL, indices: idx[0], weights: w[0], frames: frames, posed: rest)
+        let sh = s.joints[.lShoulder]!
+        XCTAssertEqual(wrist.x, sh.x, accuracy: 0.03 * 1.8)
+        XCTAssertEqual(wrist.y, sh.y - 0.32 * 1.8, accuracy: 0.03 * 1.8)
+        // Raising the arm forward (shoulder pitch -90° in SceneKit = -pitch convention) moves the wrist in front (+z).
+        let fwd = AutoRig.pose(frames, euler: [.lShoulder: Vec3(-.pi / 2, 0, 0)])
+        let w2 = AutoRig.skin(s.wristL, indices: idx[0], weights: w[0], frames: frames, posed: fwd)
+        XCTAssertGreaterThan(abs(w2.z - sh.z), 0.4)
+        XCTAssertEqual(w2.y, sh.y, accuracy: 0.08)
+    }
+
+    func testQuatFromTo() {
+        let q = Quat(from: Vec3(0, -1, 0), to: Vec3(1, 0, 0))
+        let r = q.rotate(Vec3(0, -1, 0))
+        XCTAssertEqual(r.x, 1, accuracy: 1e-9); XCTAssertEqual(r.y, 0, accuracy: 1e-9)
+    }
+}

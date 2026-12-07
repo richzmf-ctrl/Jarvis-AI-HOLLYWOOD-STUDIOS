@@ -37,13 +37,13 @@ struct WorldsView: View {
     @State private var captureStatus = ""
 
     var body: some View {
-        ScreenScaffold(title: "Worlds · 3D Scenes") {
+        ScreenScaffold(title: "3D Previs · Worlds") {
             Card(title: "Describe a scene") {
                 Picker("Source", selection: $useScript) { Text("Prompt").tag(false); Text("Screenplay scene").tag(true) }.pickerStyle(.segmented)
                 if useScript { TextEditor(text: $sceneText).frame(minHeight: 120).font(.system(.caption, design: .monospaced)) }
                 else { TextField("What happens?", text: $prompt, axis: .vertical) }
                 Button(planning ? "J.A.R.V.I.S. is planning…" : "Build world with J.A.R.V.I.S.") { plan() }.jarvisButton().disabled(planning)
-                Text("3D worlds are rendered on this iPhone with full-body actors, particle VFX and procedural sound. Look: stylised game-engine 3D, not photoreal.")
+                Text("Previs only: plan blocking, camera moves and VFX timing in stylised 3D. Final Cut scenes are made in Clone Cinema with your photoreal clones — 3D actors never appear there.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
             if let recipe, let world, let playback {

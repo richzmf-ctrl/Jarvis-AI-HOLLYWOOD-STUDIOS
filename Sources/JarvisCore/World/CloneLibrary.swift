@@ -80,6 +80,24 @@ public final class CloneLibrary: @unchecked Sendable {
         return clone
     }
 
+    /// Photos stored with a clone for Clone Cinema (portrait close-ups first, then other photos).
+    public func photos(_ c: ActorClone) -> [URL] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder(for: c.id), includingPropertiesForKeys: nil)) ?? []
+        let pics = files.filter { ["jpg", "jpeg", "heic", "png"].contains($0.pathExtension.lowercased()) && !$0.lastPathComponent.contains("texture") }
+        return pics.sorted { a, b in
+            let pa = a.lastPathComponent.hasPrefix("portrait"), pb = b.lastPathComponent.hasPrefix("portrait")
+            return pa != pb ? pa : a.lastPathComponent < b.lastPathComponent
+        }
+    }
+
+    /// Adds a photo (e.g. a front-facing portrait for Clone Cinema) to an existing clone.
+    @discardableResult
+    public func addPhoto(_ c: ActorClone, data: Data, name: String) throws -> URL {
+        let url = folder(for: c.id).appendingPathComponent(name)
+        try data.write(to: url, options: .atomic)
+        return url
+    }
+
     public func remove(_ id: String) throws {
         lock.lock(); defer { lock.unlock() }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601

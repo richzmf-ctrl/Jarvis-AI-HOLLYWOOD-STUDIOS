@@ -234,7 +234,13 @@ struct CloneStudioView: View {
         busy = true; status = "Building Photo Clone on device…"
         let photos = PhotoCloneBuilder.Photos(front: front, back: back, side: side), h = heightCm / 100
         Task.detached(priority: .userInitiated) {
-            let r = Result<PhotoCloneBuilder.Result, Error>(catching: { try PhotoCloneBuilder.build(photos, heightM: h, outDir: CloneStore.scratch()) })
+            let r = Result<PhotoCloneBuilder.Result, Error>(catching: {
+                let dir = CloneStore.scratch()
+                // Keep the source photos with the clone: Clone Cinema performs from them.
+                try PhotoCloneBuilder.writeFrames([photos.front], to: dir, prefix: "front")
+                if let b = photos.back { try PhotoCloneBuilder.writeFrames([b], to: dir, prefix: "back") }
+                return try PhotoCloneBuilder.build(photos, heightM: h, outDir: dir)
+            })
             await MainActor.run {
                 busy = false
                 switch r {
@@ -253,7 +259,11 @@ struct CloneStudioView: View {
                 guard let movie = try await item.loadTransferable(type: MovieFile.self) else { throw PhotoCloneBuilder.CloneError.videoUnreadable }
                 let v = try await PhotoCloneBuilder.views(fromVideo: movie.url)
                 status = "Picked front/back/side frames — building clone…"
-                let res = try await Task.detached { try PhotoCloneBuilder.build(v.photos, heightM: h, outDir: CloneStore.scratch()) }.value
+                let res = try await Task.detached { () throws -> PhotoCloneBuilder.Result in
+                    let dir = CloneStore.scratch()
+                    try PhotoCloneBuilder.writeFrames([v.photos.front], to: dir, prefix: "front")
+                    return try PhotoCloneBuilder.build(v.photos, heightM: h, outDir: dir)
+                }.value
                 busy = false; turnItem = nil
                 save(res.modelURL, method: .video, notes: res.notes)
             } catch { busy = false; turnItem = nil; status = "Video Clone failed: \(error.localizedDescription)" }

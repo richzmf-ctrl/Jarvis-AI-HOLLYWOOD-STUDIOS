@@ -48,5 +48,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="clone-cinema-test-${GITHUB_RUN_NUMBER}"
-          printf "Clone Cinema CI test render (public-domain paintings of imaginary sitters + public-domain location photo; not real people, not a real event).\n\nCredits:\n\n\`\`\`\n%s\n\`\`\`\n" "$(cat pd/credits.txt)" > notes.md
+          printf "Clone Cinema CI test render (public-domain portrait paintings + openly licensed location photograph credited below; painted sitters, not a real event).\n\nCredits:\n\n\`\`\`\n%s\n\`\`\`\n" "$(cat pd/credits.txt)" > notes.md
           gh release create "$TAG" cinema-output/*.mp4 --target "$GITHUB_SHA" --prerelease --title "Clone Cinema test render ${GITHUB_RUN_NUMBER}" --notes-file notes.md

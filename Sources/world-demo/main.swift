@@ -124,7 +124,10 @@ func photoStudio(_ body: SCNNode) -> (SCNScene, SCNNode, SCNRenderer) {
     return (sc, cam, r)
 }
 func shoot(_ r: SCNRenderer, _ cam: SCNNode, from p: SCNVector3) -> CGImage {
-    cam.position = p; cam.look(at: SCNVector3(0, 0.9, 0))
+    // A dedicated camera per shot (moving one camera between snapshots is not always picked up by the renderer).
+    let c = SCNNode(); c.camera = cam.camera; c.position = p; c.look(at: SCNVector3(0, 0.9, 0))
+    r.scene!.rootNode.addChildNode(c); r.pointOfView = c
+    defer { c.removeFromParentNode() }
     let im = r.snapshot(atTime: 0, with: CGSize(width: 720, height: 1280), antialiasingMode: .multisampling4X)
     return im.cgImage(forProposedRect: nil, context: nil, hints: nil)!
 }

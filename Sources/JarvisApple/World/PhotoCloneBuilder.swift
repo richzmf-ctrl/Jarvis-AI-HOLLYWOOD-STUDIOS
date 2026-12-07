@@ -11,6 +11,11 @@ import JarvisCore
 #if canImport(RealityKit)
 import RealityKit
 #endif
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 
 /// Digital Actor Clone from photos (and optional videos) of a consenting person, entirely on device:
 /// person mask (Vision segmentation or plain-backdrop keying) → visual-hull body (PhotoBodyBuilder) →
@@ -141,10 +146,15 @@ public enum PhotoCloneBuilder {
     public static func build(_ photos: Photos, heightM: Double, outDir: URL, name: String = "clone") throws -> Result {
         let f = mask(photos.front)
         guard f.mask.bounds != nil, f.mask.coverage > 0.01 else { throw CloneError.noPerson("front") }
-        let b = photos.back.map { mask($0) }, s = photos.side.map { mask($0) }
         var notes: [String] = []
+        func valid(_ m: Masked?, _ label: String) -> Masked? {
+            guard let m else { return nil }
+            if m.mask.bounds == nil || m.mask.coverage < 0.01 { notes.append("No person found in the \(label) photo — it was not used."); return nil }
+            return m
+        }
+        let b = valid(photos.back.map { mask($0) }, "back"), s = valid(photos.side.map { mask($0) }, "side")
         guard let mesh = PhotoBodyBuilder.build(front: f.mask, side: s?.mask, heightM: heightM) else { throw CloneError.meshFailed }
-        guard let (tex, estimatedBack) = atlas(front: photos.front, frontMask: f, back: photos.back, backMask: b) else { throw CloneError.meshFailed }
+        guard let (tex, estimatedBack) = atlas(front: photos.front, frontMask: f, back: b == nil ? nil : photos.back, backMask: b) else { throw CloneError.meshFailed }
         if estimatedBack { notes.append("Back of the body is estimated from the front photo — add a back photo for an accurate back.") }
         if s == nil { notes.append("Body depth uses average proportions — add a side photo for your real depth.") }
         notes.append("Geometry is a silhouette (visual-hull) reconstruction: realistic outline and photo texture, approximate depth detail. 20+ photos all around give a true photogrammetry scan.")
@@ -152,28 +162,48 @@ public enum PhotoCloneBuilder {
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
         let texURL = outDir.appendingPathComponent("\(name)-texture.png")
         try ImageBridge.writePNG(tex, to: texURL)
-        let scene = SCNScene()
-        scene.rootNode.addChildNode(node(mesh, texture: texURL))
+        // SceneKit archive with the texture image embedded (self-contained, survives moves). USDZ export of
+        // SceneKit-generated textures is unreliable, so .scn is the primary format; USDZ is a fallback.
         var saved: URL?
-        for ext in ["usdz", "scn"] {
+        for ext in ["scn", "usdz"] {
+            let scene = SCNScene()
+            scene.rootNode.addChildNode(node(mesh, texture: ext == "scn" ? platformImage(tex) : texURL))
             let url = outDir.appendingPathComponent("\(name).\(ext)")
             try? FileManager.default.removeItem(at: url)
             guard scene.write(to: url, options: nil, delegate: nil, progressHandler: nil) else { continue }
-            // Verify the round trip keeps geometry and the texture.
-            if let back = try? SCNScene(url: url, options: nil) {
-                var tris = 0, textured = false
-                back.rootNode.enumerateHierarchy { n, _ in
-                    if let g = n.geometry { tris += g.elements.reduce(0) { $0 + $1.primitiveCount }; if g.materials.contains(where: { $0.diffuse.contents != nil }) { textured = true } }
-                }
-                if tris > 0 && textured { saved = url; break }
-            }
+            if roundTripOK(url) { saved = url; break }
         }
         guard let model = saved else { throw CloneError.exportFailed }
         return Result(modelURL: model, textureURL: texURL, vertices: mesh.positions.count, triangles: mesh.triangleCount,
                       maskMethods: [f.method, b.map { "back: \($0.method)" }, s.map { "side: \($0.method)" }].compactMap { $0 }, notes: notes)
     }
 
-    static func node(_ m: BodyMesh, texture: URL) -> SCNNode {
+    #if canImport(UIKit)
+    static func platformImage(_ cg: CGImage) -> Any { UIImage(cgImage: cg) }
+    #else
+    static func platformImage(_ cg: CGImage) -> Any { NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height)) }
+    #endif
+
+    /// Reloads a saved clone and checks it has triangles and a texture that resolves to real image data.
+    static func roundTripOK(_ url: URL) -> Bool {
+        guard let back = try? SCNScene(url: url, options: nil) else { return false }
+        var tris = 0, textured = false
+        back.rootNode.enumerateHierarchy { n, _ in
+            guard let g = n.geometry else { return }
+            tris += g.elements.reduce(0) { $0 + $1.primitiveCount }
+            for m in g.materials {
+                switch m.diffuse.contents {
+                case let u as URL: if FileManager.default.fileExists(atPath: u.path) { textured = true }
+                case let p as String: if FileManager.default.fileExists(atPath: p) { textured = true }
+                case .some(let c): if CFGetTypeID(c as CFTypeRef) == CGImage.typeID || !(c is URL) { textured = true }
+                case .none: break
+                }
+            }
+        }
+        return tris > 0 && textured
+    }
+
+    static func node(_ m: BodyMesh, texture: Any) -> SCNNode {
         #if canImport(UIKit)
         typealias SF = Float
         #else

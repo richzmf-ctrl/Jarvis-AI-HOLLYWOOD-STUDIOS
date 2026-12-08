@@ -8,18 +8,31 @@ struct ZMFPlusView: View {
 
     var released: [Production] { productions.filter { $0.finalCutFile != nil } }
 
-    var shelves: [(String, [Production])] {
-        [
-            ("Continue Watching", released.filter { $0.watchProgress > 0.02 && $0.watchProgress < 0.95 }),
-            ("New Releases", released.filter { ($0.releaseDate ?? .distantPast) > Date().addingTimeInterval(-30 * 86400) }),
-            ("ZMF Originals", released.filter { $0.adaptation == .original }),
-            ("Television Series", released.filter { $0.productionFormat == .series }),
-            ("Feature Films", released.filter { $0.productionFormat == .feature }),
-            ("Short Films", released.filter { $0.productionFormat == .short }),
-            ("Holiday Collection", released.filter { ($0.genres + [$0.customChanges]).joined().localizedCaseInsensitiveContains("holiday") || $0.customChanges.localizedCaseInsensitiveContains("christmas") }),
-            ("Coming Soon", productions.filter { $0.finalCutFile == nil }),
-            ("My Watchlist", productions.filter(\.onWatchlist)),
-        ].filter { !$0.1.isEmpty }
+    struct Shelf: Identifiable {
+        let title: String
+        let items: [Production]
+        var id: String { title }
+    }
+
+    var shelves: [Shelf] {
+        let recent = Date().addingTimeInterval(-30 * 86400)
+        var out: [Shelf] = []
+        func add(_ title: String, _ items: [Production]) { if !items.isEmpty { out.append(Shelf(title: title, items: items)) } }
+        add("Continue Watching", released.filter { $0.watchProgress > 0.02 && $0.watchProgress < 0.95 })
+        add("New Releases", released.filter { ($0.releaseDate ?? Date.distantPast) > recent })
+        add("ZMF Originals", released.filter { $0.adaptation == .original })
+        add("Television Series", released.filter { $0.productionFormat == .series })
+        add("Feature Films", released.filter { $0.productionFormat == .feature })
+        add("Short Films", released.filter { $0.productionFormat == .short })
+        add("Holiday Collection", released.filter { Self.isHoliday($0) })
+        add("Coming Soon", productions.filter { $0.finalCutFile == nil })
+        add("My Watchlist", productions.filter { $0.onWatchlist })
+        return out
+    }
+
+    static func isHoliday(_ p: Production) -> Bool {
+        let text: String = p.genres.joined(separator: " ") + " " + p.customChanges
+        return text.localizedCaseInsensitiveContains("holiday") || text.localizedCaseInsensitiveContains("christmas")
     }
 
     var body: some View {
@@ -29,12 +42,12 @@ struct ZMFPlusView: View {
                 if productions.isEmpty {
                     GlassCard { Text("Nothing on ZMF+ yet. Export a final cut and it premieres here.").foregroundStyle(ZMF.muted) }.padding()
                 }
-                ForEach(shelves, id: \.0) { shelf in
+                ForEach(shelves) { shelf in
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(shelf.0).font(ZMF.title(19)).foregroundStyle(.white).padding(.horizontal)
+                        Text(shelf.title).font(ZMF.title(19)).foregroundStyle(.white).padding(.horizontal)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 12) {
-                                ForEach(shelf.1) { p in
+                                ForEach(shelf.items) { p in
                                     NavigationLink { StreamDetailView(production: p) } label: { PosterTile(production: p) }
                                 }
                             }

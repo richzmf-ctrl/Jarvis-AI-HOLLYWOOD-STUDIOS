@@ -30,3 +30,20 @@ Nothing below is marked passed unless the CI run verifies it.
 | 22 | Unsupported capabilities reported accurately | `testCapabilityReportIsHonest` | Automated ✅ |
 | 23 | Revoked permissions prevent use | `testConsentRevocationBlocksUse` | Automated ✅ |
 | 24 | Builds without compilation errors | GitHub Actions `Build unsigned IPA` job | Automated ✅ |
+
+## Omniverse, voice and demo-cast tests (`ZMFStudiosTests/OmniverseTests.swift`)
+| Test | Covers |
+|---|---|
+| testFoundingUniversesAndPhaseZero | U-001…U-006 + hidden Earth Prime; only U-001/U-002 visible in Phase 0; MCU / OUAT rights-locked |
+| testDemoProductionRegistersInSynchronisedMotionWithCharacterNames | Demo is P-code in U-002, Phase 0 slate; characters coded; character-name billing |
+| testTenConsistentDemoActors | 10 fictional demo actors, unique fixed seeds, idempotent install, stable prompt DNA |
+| testDemoVoicesAreBundledAndLoadable | All ten reference voices ship in the app and load |
+| testOneActorTwoCharactersAreNotRelated | Actors separate from characters; no implied kinship |
+| testNewUniverseAndThirdPartyLock | Class B new universe + internal connection plan; third-party → locked export |
+| testTrailerReferencesParentAndCreatesNoCanon | Trailers reference their parent production |
+| testGenrePreservationBlocksPowersInGroundedUniverse | Universe rules / genre preservation |
+| testDeathConflictThenAlternateTimeline | Death contradiction blocks approval; alternate timeline resolves it without touching canon; revision recorded |
+| testPhaseGeneratorAppendsAndRevealsWithoutThirdParty | Phase I planned, reveals U-003/U-004, no premature Earth Prime reveal, greenlight places on slate |
+| testWorldTreeDNA | Biological + adoptive ancestry traversal, no duplicates |
+| testAutonomousSettingsLockConsent | 20 capabilities; consent / third-party restrictions cannot be relaxed |
+| testBundledModelsAbsentInSimulatorAreReportedHonestly | Capability report says "Needs model" when weights are absent |

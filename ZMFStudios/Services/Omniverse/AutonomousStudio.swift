@@ -72,7 +72,11 @@ final class AutonomousStudio {
     static let shared = AutonomousStudio()
     static let bgIdentifier = "com.zmfhollywood.studios.autonomous"
 
-    var settings = AutonomousSettings.load() { didSet { settings.save() } }
+    private var storedSettings = AutonomousSettings.load()
+    var settings: AutonomousSettings {
+        get { storedSettings }
+        set { storedSettings = newValue; newValue.save() }
+    }
     var status = "Idle"
     var log: [String] = []
     var isWorking = false
@@ -144,7 +148,7 @@ final class AutonomousStudio {
         OmniverseSeeder.ensureFounded(ctx)
 
         let jobs = (try? ctx.fetch(FetchDescriptor<RenderJob>(predicate: #Predicate { $0.kind == "autonomous" }))) ?? []
-        let active = jobs.filter { [.queued, .running, .interrupted, .paused].contains($0.jobStatus) }
+        let active = jobs.filter { [JobStatus.queued, .running, .interrupted, .paused].contains($0.jobStatus) }
         if let job = active.sorted(by: { $0.createdAt < $1.createdAt }).first {
             await advance(job, ctx)
             return true

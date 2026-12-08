@@ -1,33 +1,46 @@
 # Models, dependencies and licences
 
+## AI models bundled inside the IPA
+The GitHub Actions build downloads these **on the runner** (`scripts/fetch_models.sh`) and copies them into
+`ZMFStudios.app/BundledModels/`. The app never downloads anything and has no networking code (`scripts/privacy_check.sh`).
+Everything runs on the iPhone, offline, with no accounts, credits or fees.
+
+| Model | Folder | Size (approx.) | Licence | Use |
+|---|---|---|---|---|
+| Kyutai **Pocket TTS** int8 (sherpa-onnx export `sherpa-onnx-pocket-tts-int8-2026-01-26`) | `PocketTTS/` | ~190 MB | Weights **CC-BY-4.0** (Kyutai); export & code Apache-2.0 | Zero-shot voice cloning (English) from a 5–15 s authorised reference |
+| Apple Core ML **Stable Diffusion** (first available of `apple/coreml-stable-diffusion-2-1-base-palettized`, `…-v1-5-palettized`, …; *split_einsum* compiled) | `StableDiffusion/` | ~1–1.5 GB | **CreativeML Open RAIL(++)-M** — use restrictions apply | Headshots, storyboards, posters (512 px stills) |
+| Apple on-device Foundation Model | — (part of iOS 26 + Apple Intelligence) | — | Apple iOS licence | Screenwriting, ideas, analysis |
+
+`BundledModels/bundle-info.json` records the exact source and licence of the build you installed; the Model Manager shows it.
+Attribution: *Pocket TTS © Kyutai, CC-BY-4.0.*
+
+### Demo actor reference voices
+`Resources/DemoVoices/demo_*.wav` are **synthetic** voices of the ten **fictional** demo actors. They were generated with
+KittenTTS micro v0.8 (Apache-2.0) and pitch-shifted (`scripts/voice_tools/`). No real person's voice was recorded or cloned.
+
 ## Compiled-in dependencies (pinned in `project.yml`)
 | Package | Version | Licence | Use |
 |---|---|---|---|
 | [apple/ml-stable-diffusion](https://github.com/apple/ml-stable-diffusion) | commit `ea2805dc` | MIT (code) | Core ML text-to-image / image-to-image pipeline |
-| ↳ huggingface/swift-transformers | 0.1.8 (pinned by the above) | Apache-2.0 | Tokenizer support used by the pipeline |
+| ↳ huggingface/swift-transformers | pinned by the above | Apache-2.0 | Tokenizer support used by the pipeline |
+| [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | 2.0.3 (static xcframework) | Apache-2.0 | On-device TTS / voice-cloning runtime |
+| ↳ onnxruntime (csukuangfj/onnxruntime-libs) | 1.28.2 | MIT | Inference runtime used by sherpa-onnx |
 | [weichsel/ZIPFoundation](https://github.com/weichsel/ZIPFoundation) | 0.9.21 | MIT | DRM-free EPUB unpacking, backups, release packages |
 
-Apple system frameworks used: SwiftUI, SwiftData, FoundationModels (iOS 26+), Core ML, Vision, NaturalLanguage, Speech, AVFoundation, Core Image, Accelerate, PDFKit, PencilKit, PhotosUI.
+Apple system frameworks used: SwiftUI, SwiftData, FoundationModels (iOS 26+), Core ML, Vision, NaturalLanguage, Speech,
+AVFoundation (incl. Personal Voice), Core Image, Accelerate, PDFKit, PencilKit, PhotosUI, BackgroundTasks.
 
-## Evaluated, not integrated in V0.1.0 (and why)
-| Project | Status |
+## Honest limits
+| Capability | Status |
 |---|---|
-| mlx-swift / mlx-swift-lm | Works on iOS, but v3 requires separate tokenizer/downloader packages and Swift macros; the Apple Foundation Model already provides a free on-device LLM on iPhone 16 Pro. Planned as an optional second LLM backend. |
-| llama.cpp | No maintained SwiftPM product; ships XCFrameworks per release. Planned alternative backend. |
-| whisper.cpp | Replaced by Apple Speech with `requiresOnDeviceRecognition = true` (no model download needed). |
-| sherpa-onnx | Planned for reference-conditioned TTS (V0.5.0). Not enabled: no voice cloning is claimed. |
-| Readium Swift Toolkit | Heavy dependency tree; V0.1.0 parses DRM-free EPUB directly (container.xml → OPF spine) and refuses DRM. |
-| TAESD | Would speed up diffusion previews; needs a Core ML conversion. Future. |
-| Filament | 3D rendering not used: V0.1.0 is live-action only. |
-| Video diffusion models | None verified to fit iPhone 16 Pro (8 GB RAM) at usable quality. Reported as **Not available**. |
+| Photorealistic video generation (text/image-to-video), lip-sync, facial reenactment | **Not available.** No model fits iPhone 16 Pro memory/thermals at usable quality. Final cuts use filmed or imported footage. |
+| Voice cloning | **Available**, English only, approximation of timbre/accent; consent required; all output labelled synthetic. |
+| Actor "evolution" | Career XP and skills are bookkeeping; measured quality is reported separately and never inflated. |
+| Music generation | Not available. |
 
-## Model weights (not bundled — imported by you)
-ZMF never downloads or executes code. Weights are imported manually from Files and only loaded by engines compiled into the app.
-
-**Image model (recommended):** a Core ML Stable Diffusion build for iOS, e.g. Apple's
-`coreml-stable-diffusion-2-1-base-palettized` (*split_einsum* variant, ~1.0 GB) or `coreml-stable-diffusion-v1-5-palettized`.
-Unzip so the folder contains `TextEncoder.mlmodelc`, `Unet.mlmodelc` (or `UnetChunk1/2`), `VAEDecoder.mlmodelc`,
-optional `VAEEncoder.mlmodelc` (enables image-to-image), `vocab.json`, `merges.txt`. These weights are licensed under the
-**CreativeML OpenRAIL-M** licence (SD 1.x/2.x) — read and follow its use restrictions.
-
-**Language model:** Apple's on-device foundation model — governed by Apple's iOS licence; no download.
+## Evaluated, not integrated
+| Project | Why |
+|---|---|
+| mlx-swift-lm / llama.cpp | A second ~1–2 GB LLM would push the IPA past GitHub's 2 GiB release-asset limit; Apple's Foundation Model already runs on iPhone 16 Pro. |
+| ZipVoice (sherpa-onnx) | Larger than Pocket TTS for similar English cloning quality. |
+| Video diffusion models | None verified on-device. |

@@ -15,3 +15,10 @@ Run these after installing the signed IPA. Use airplane mode for steps marked �
 11. Actor passport: revoke consent; verify casting, generation, table read and export are blocked.
 12. Settings › Create local backup; find it in Files.
 13. Thermal: run several image generations in Cinema profile; when the device reports *Serious*, generation is refused until it cools.
+14. ✈︎ Talent › Demo Actors: generate headshots; regenerate one actor — same seed gives the same face.
+15. ✈︎ Voice Lab (any demo actor): *Perform line in cloned voice*. Record your own actor's 10 s Neutral sample and clone it. Output is listed as SYNTHETIC.
+16. ✈︎ Revoke voice consent on your actor → cloning is refused.
+17. ✈︎ Screenplay › *Table read in cloned voices* — lines are attributed to CHARACTER names.
+18. ✈︎ Studio › Infinite Omniverse: Phase 0 shows Synchronised Motion; the map shows U-003/U-004 as CLASSIFIED and hides U-005/U-006/Earth Prime until the Canon Vault toggle is on.
+19. ✈︎ Create a fantasy production → it is registered as a new universe with an internal connection plan. Mark a character deceased, write a sequel with them, tap *Check canon & approve* → blocker; resolve via *Alternate timeline*.
+20. ✈︎ Autonomous Studio: enable, *Run one step now* several times; watch the queue advance and pause with the device warm.

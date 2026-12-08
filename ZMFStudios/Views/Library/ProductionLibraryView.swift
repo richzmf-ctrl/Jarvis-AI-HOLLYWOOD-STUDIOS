@@ -44,6 +44,25 @@ struct ProductionDetailView: View {
                 .listRowBackground(Color.clear)
                 JobBanner().listRowBackground(Color.clear)
             }
+            Section("Autopilot") {
+                if production.autopilotStage >= 0 {
+                    NavigationLink { AutopilotView(production: production) } label: {
+                        Label(production.autopilotAwaitingApproval ? "Autopilot — waiting for your approval" : "Autopilot — \(AutopilotStage(rawValue: production.autopilotStage)?.title ?? "")", systemImage: "wand.and.stars.inverse")
+                            .foregroundStyle(ZMF.gold)
+                    }
+                } else {
+                    NavigationLink {
+                        AutopilotView(production: production)
+                            .onAppear {
+                                if production.autopilotStage < 0 {
+                                    let uncast = production.characters.contains(where: { $0.actor == nil })
+                                    let start: AutopilotStage = production.revisions.isEmpty ? .screenplay : (uncast ? .casting : .storyboards)
+                                    production.autopilotStage = start.rawValue
+                                }
+                            }
+                    } label: { Label("Hand over to Autopilot (J.A.R.V.I.S. finishes it; you approve)", systemImage: "wand.and.stars.inverse").foregroundStyle(ZMF.gold) }
+                }
+            }
             Section("Pipeline") {
                 step(1, "Story & source", done: production.sourceBook?.analysis != nil || !production.storyPrompt.isEmpty) {
                     if let b = production.sourceBook { BookAnalysisView(book: b) } else { StoryEditView(production: production) }

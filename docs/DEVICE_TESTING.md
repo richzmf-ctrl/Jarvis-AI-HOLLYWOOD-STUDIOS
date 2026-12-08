@@ -35,3 +35,15 @@ Run these after installing the signed IPA. Use airplane mode for steps marked �
 28. ✈︎ Film tab › Text → Video, production *Synchronised Motion*: type `Night pool, slow push in. @` and pick Beau and Oliver from the chips. Add `@Beau: You can't beat me.` and `@Oliver: Watch me.` → *Film it*. Both characters appear, each speaker's mouth moves on their own line, and the clip is saved in *Your clips*.
 29. ✈︎ Film tab › Image → Video: choose a photo of a person → *Animate the person* → the person moves against the background; add `@Maya` → Maya joins the shot.
 30. ✈︎ Film tab › Screenplay → Movie on a production with a screenplay → *Make the movie* → ZMF+ plays the exported cut, labelled virtual production. Turn on *Automatically film every new screenplay*, generate a screenplay, and the movie is made when it finishes.
+
+## V0.2.0 on iPhone 16 Pro
+
+31. **Settings › Model Manager / Capabilities**: "Language Model" shows *Qwen3 4B Instruct (built-in, llama.cpp)* as Available. Run the language benchmark: expect roughly 10–20 words/s.
+32. **Create › Autopilot › Upload development plan**: pick a PDF, a Word .docx and an EPUB from iCloud Drive — each loads with a word count. Share a PDF from Mail/Files with "Open in ZMF Studios": it appears at the top of Create.
+33. **Start Autopilot**: the brief shows the title, format, characters from your plan. Approve.
+34. The screenplay is written scene by scene (the log ends with "AI writer: Qwen3… answered N of N requests"). Read it, approve or Redo with notes.
+35. Casting: every character gets an actor (new fictional actors get headshots). Approve.
+36. Storyboards appear with `@Character` captions; each shot shows its VFX/SFX design (`*` = invented by J.A.R.V.I.S.). Approve.
+37. Filming runs scene by scene, then the final cut exports. Play it; approve to release on ZMF+ (adaptations without rights stay private).
+38. **Film tab**: type `@Name runs through the storm` with "J.A.R.V.I.S. directs it" on — dialogue lines are added and the clip has designed effects.
+39. Put the phone in Low Power Mode or let it warm up: Autopilot pauses with a reason and **Continue** resumes from the same stage.

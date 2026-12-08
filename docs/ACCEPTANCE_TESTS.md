@@ -72,3 +72,16 @@ Nothing below is marked passed unless the CI run verifies it.
 | testConsentStillGuardsMentions | Mentioning a real likeness without consent cannot be filmed |
 | testFastFrameWriterProducesExactLength | GPU frame writer: exact duration and size |
 | testFasterImageDefaults | 15-step Balanced diffusion, 24 fps filming |
+
+## V0.2.0 Autopilot, uploads and AI design tests (`ZMFStudiosTests/AutopilotTests.swift`)
+
+| Test | Proves |
+|---|---|
+| `testWordDocxImports`, `testRTFAndODTImport`, `testEPUBStoredAsFolderImports` | Word, RTF, OpenDocument and folder-EPUB uploads are read in full, split into chapters |
+| `testMisnamedFilesAreSniffed`, `testUnsupportedFormatsExplainWhatToDo`, `testPickerAcceptsEveryReadableType` | Files are identified by content; nothing is greyed out; Pages/.doc get instructions |
+| `testHeuristicPlanReaderNeedsNoModel`, `testAIPlanReaderUsesModelJSON`, `testBadModelAnswerFallsBackToRules`, `testLongPlansAreReadInFull` | The development plan becomes a production brief (title, format, episodes, runtime, genres, characters, look) |
+| `testShotDesignerParsesModelDesignAndInventsEffects`, `testDirectClipWritesDialogueForMentionedCharacters` | The model's VFX/SFX/set/camera design is applied; invented sounds/particles are kept; image→video only for cast-less frames |
+| `testCustomSFXSynthesisesAudio`, `testCustomVFXDrawsParticles` | Designed sounds and particle effects are real audio and real pixels, clamped to safe ranges |
+| `testStoryboardPromptsUseCharactersAndTheirActorsLook` | Storyboards are written as `@Character` prompts and drawn with the cast actor's look, never the actor's name |
+| `testAutopilotCreatesProductionFromPlanAndRedoResets`, `testRestrictedAdaptationsAreNeverPublished` | Five approval gates; redo resets the stage; unrecorded-rights adaptations stay private |
+| `testModelOutputIsCleaned`, `testRouterReportsEngineHonestly` | Reasoning tags are stripped; the rule-based fallback is labelled "not AI" |

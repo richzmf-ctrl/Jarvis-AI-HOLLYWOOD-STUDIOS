@@ -14,6 +14,7 @@ enum BundledModels {
 
     static let stableDiffusionFolder = "StableDiffusion"
     static let pocketTTSFolder = "PocketTTS"
+    static let llmFolder = "LLM"
 
     static let pocketFiles = ["lm_flow.int8.onnx", "lm_main.int8.onnx", "encoder.onnx", "decoder.int8.onnx",
                               "text_conditioner.onnx", "vocab.json", "token_scores.json"]
@@ -67,6 +68,18 @@ enum BundledModels {
                 license: i?.license ?? "Weights CC-BY-4.0 (Kyutai Pocket TTS); code Apache-2.0",
                 source: i?.source ?? "github.com/k2-fsa/sherpa-onnx releases (tts-models)", benchmarkSeconds: nil,
                 benchmarkNote: nil, verifiedDevice: nil, builtIn: true))
+        }
+        if let gguf = LlamaEngine.modelURL {
+            let i = infos["builtin-llm"]
+            let size = (try? FileManager.default.attributesOfItem(atPath: gguf.path)[.size] as? Int64) ?? 0
+            out.append(ModelManifest(
+                id: "builtin-llm", displayName: i?.displayName ?? "Qwen3 4B Instruct (built-in, llama.cpp)", category: .language,
+                operations: ["screenplays", "development-plan reading", "book analysis", "shot, VFX & SFX design", "dialogue notes"],
+                folderName: ModelRegistry.bundlePrefix + llmFolder, fileSizeBytes: size,
+                estimatedMemoryMB: Int(Double(size) / 1_048_576) + 900, resolutions: ["6,144-token context"], maxFrames: nil,
+                dependencies: ["ggml-org/llama.cpp (Metal)"], license: i?.license ?? "Apache-2.0 (Qwen3)",
+                source: i?.source ?? "Bundled by the GitHub Actions build", benchmarkSeconds: nil, benchmarkNote: nil,
+                verifiedDevice: nil, builtIn: true))
         }
         return out
     }

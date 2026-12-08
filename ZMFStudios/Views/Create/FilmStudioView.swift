@@ -22,6 +22,7 @@ struct FilmStudioView: View {
     @State private var cgiSet: CGISet?
     @State private var effects: [VFXEffect] = []
     @State private var autoEffects = true
+    @AppStorage("zmf.film.aiDirect") private var aiDirect = true
     @State private var voice: DialogueVoice = .best
     @State private var pickerItem: PhotosPickerItem?
     @State private var image: UIImage?
@@ -129,6 +130,13 @@ struct FilmStudioView: View {
                 }
             }
             TextField("Clip title (optional)", text: $title)
+            Toggle(isOn: $aiDirect) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("J.A.R.V.I.S. directs it")
+                    Text("Writes @character dialogue if you didn't, and designs VFX & SFX (including brand-new ones) before filming.")
+                        .font(ZMF.label(10)).foregroundStyle(ZMF.muted)
+                }
+            }
         }
         Section("Output") {
             VStack(alignment: .leading) {
@@ -209,6 +217,12 @@ struct FilmStudioView: View {
                 Text("Pick a production with a screenplay above.").foregroundStyle(ZMF.muted)
             }
             Toggle("Automatically film every new screenplay", isOn: $autoFilm)
+            if let p = production {
+                NavigationLink { AutopilotView(production: p).onAppear { if p.autopilotStage < 0 { p.autopilotStage = (p.revisions.isEmpty ? AutopilotStage.screenplay : .casting).rawValue } } } label: {
+                    Label("Run the whole production on Autopilot (storyboards, VFX/SFX design, filming, final cut — you approve)", systemImage: "wand.and.stars.inverse")
+                        .foregroundStyle(ZMF.gold)
+                }
+            }
         } header: {
             Text("Screenplay → movie")
         } footer: {
@@ -231,15 +245,31 @@ struct FilmStudioView: View {
     private func film() {
         begin()
         let fx = effects, auto = autoEffects, bd = backdrop, set = cgiSet, v = voice, m = mode
-        let overrides: (inout FilmingOptions) -> Void = { o in
-            if !auto { o.effects = fx }
-            if m == .textToVideo { o.backdrop = bd }
-            if let set { o.cgiSet = set }
-            o.voice = v
-        }
         let start = Date()
         task = Task {
             do {
+                // Automation: J.A.R.V.I.S. writes the dialogue and designs the effects before filming.
+                var design: ShotDesign?
+                var directedNote = ""
+                if aiDirect {
+                    report(0.01, "J.A.R.V.I.S. is directing the clip")
+                    jarvis.prepareForLanguage()
+                    let d = await ShotDesigner.directClip(prompt: prompt, castTokens: MentionParser.mentions(in: prompt), production: production,
+                                                          imageToVideo: m == .imageToVideo, engine: jarvis.languageEngine)
+                    try Task.checkCancellation()
+                    if d.wroteDialogue { prompt = d.prompt; directedNote = "Dialogue written by J.A.R.V.I.S. " }
+                    design = d.design
+                    if !d.design.summary.isEmpty { directedNote += "Design (\(d.design.designer)): \(d.design.summary). " }
+                    LlamaRuntime.shared.unload()
+                }
+                let overrides: (inout FilmingOptions) -> Void = { o in
+                    if let design { FilmingOptions.apply(design, to: &o, hasStoryboard: m == .imageToVideo) }
+                    if m == .imageToVideo { o.backdrop = .storyboard }
+                    if !auto { o.effects = fx }
+                    if m == .textToVideo && bd != .auto { o.backdrop = bd }
+                    if let set { o.cgiSet = set }
+                    o.voice = v
+                }
                 let clip: FilmClip
                 if mode == .imageToVideo, let image {
                     clip = try await FilmStudio.imageToVideo(image: image, prompt: prompt, title: title, production: production, actors: actors, seconds: seconds,
@@ -250,7 +280,7 @@ struct FilmStudioView: View {
                                                             quality: quality, aspect: aspect, overrides: overrides,
                                                             jarvis: jarvis, context: context) { f, s in Task { @MainActor in report(f, s) } }
                 }
-                status = String(format: "Filmed “%@” (%.0f s) in %.0f s. ", clip.title, clip.seconds, Date().timeIntervalSince(start)) + clip.notes
+                status = String(format: "Filmed “%@” (%.0f s) in %.0f s. ", clip.title, clip.seconds, Date().timeIntervalSince(start)) + directedNote + clip.notes
                 if let u = MediaStore.url(clip.fileName) { playing = PlayableURL(url: u) }
                 Haptics.success()
             } catch is CancellationError {

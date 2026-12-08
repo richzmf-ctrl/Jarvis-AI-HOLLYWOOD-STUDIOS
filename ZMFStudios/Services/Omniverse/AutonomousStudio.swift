@@ -368,7 +368,7 @@ final class AutonomousStudio {
             if blockReason() != nil { return false }
             guard VirtualProductionStudio.blockers(for: shot, in: p).isEmpty else { continue }
             do {
-                _ = try await VirtualProductionStudio.film(shot: shot, production: p, options: FilmingOptions.suggested(for: shot), jarvis: jarvis, context: ctx)
+                _ = try await VirtualProductionStudio.film(shot: shot, production: p, options: FilmingOptions.designed(for: shot), jarvis: jarvis, context: ctx)
                 filmed += 1
             } catch {
                 note("\(shot.code): \(error.localizedDescription)")

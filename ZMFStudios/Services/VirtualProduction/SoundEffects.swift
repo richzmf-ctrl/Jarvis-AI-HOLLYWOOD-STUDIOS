@@ -191,3 +191,108 @@ enum SoundEffects {
         return Array(out.prefix(3))
     }
 }
+
+// MARK: - Sounds J.A.R.V.I.S. designs itself
+
+/// A brand-new sound effect described by parameters (written by the language model or the rule-based designer)
+/// and synthesised from scratch: a swept tone and/or filtered noise, shaped by an envelope, tremolo, grit and echo.
+struct CustomSFX: Codable, Hashable {
+    var name: String = "Custom sound"
+    var source: String = "noise"     // noise | tone | both | pulse
+    var startHz: Double = 900
+    var endHz: Double = 180
+    var seconds: Double = 1.2
+    var attack: Double = 0.02        // seconds
+    var decay: Double = 0.6          // 0…1: how long the tail lasts, as a share of the duration
+    var tremoloHz: Double = 0
+    var grit: Double = 0             // 0…1 saturation
+    var echo: Double = 0             // 0…1
+
+    /// Keeps every parameter in a safe, audible range whatever the model wrote.
+    func clamped() -> CustomSFX {
+        var c = self
+        c.source = ["noise", "tone", "both", "pulse"].contains(source.lowercased()) ? source.lowercased() : "noise"
+        c.startHz = min(12_000, max(30, startHz.isFinite ? startHz : 900))
+        c.endHz = min(12_000, max(30, endHz.isFinite ? endHz : 180))
+        c.seconds = min(6, max(0.15, seconds.isFinite ? seconds : 1.2))
+        c.attack = min(c.seconds * 0.8, max(0.002, attack.isFinite ? attack : 0.02))
+        c.decay = min(1, max(0.05, decay.isFinite ? decay : 0.6))
+        c.tremoloHz = min(40, max(0, tremoloHz.isFinite ? tremoloHz : 0))
+        c.grit = min(1, max(0, grit.isFinite ? grit : 0))
+        c.echo = min(0.9, max(0, echo.isFinite ? echo : 0))
+        if c.name.trimmingCharacters(in: .whitespaces).isEmpty { c.name = "Custom sound" }
+        return c
+    }
+}
+
+extension SoundEffects {
+    static func samples(custom raw: CustomSFX, seed: UInt64 = 7) -> [Float] {
+        let c = raw.clamped()
+        let sr = sampleRate
+        let frames = Int(c.seconds * sr)
+        var out = [Float](repeating: 0, count: frames)
+        var rng = SeededRandom(seed: seed &+ UInt64(c.name.unicodeScalars.reduce(0) { $0 &+ $1.value }))
+        var phase = 0.0, lp: Float = 0, lp2: Float = 0
+        let tail = max(0.03, c.decay * c.seconds / 3)
+        for i in 0..<frames {
+            let t = Double(i) / sr
+            let p = t / c.seconds
+            let f = c.startHz * pow(c.endHz / c.startHz, p)
+            phase += 2 * .pi * f / sr
+            let tone = Float(sin(phase) + 0.3 * sin(2 * phase) + 0.12 * sin(3 * phase)) / 1.42
+            let pulse: Float = sin(phase) >= 0 ? 0.6 : -0.6
+            // Noise band-limited around the swept frequency (two one-pole low-passes, minus a slower one = band-pass).
+            let a = Float(1 - exp(-2 * .pi * min(f * 1.6, sr * 0.45) / sr))
+            let b = Float(1 - exp(-2 * .pi * max(20, f * 0.35) / sr))
+            let w = rng.signed()
+            lp += a * (w - lp)
+            lp2 += b * (w - lp2)
+            let noise = (lp - lp2) * 2.2
+            var x: Float
+            switch c.source {
+            case "tone": x = tone
+            case "both": x = 0.55 * tone + 0.6 * noise
+            case "pulse": x = pulse * 0.8 + 0.2 * noise
+            default: x = noise
+            }
+            let env = t < c.attack ? t / c.attack : exp(-(t - c.attack) / tail)
+            var g = Float(env)
+            if c.tremoloHz > 0 { g *= Float(0.6 + 0.4 * sin(2 * .pi * c.tremoloHz * t)) }
+            x *= g
+            if c.grit > 0 { let k = Float(1 + c.grit * 9); x = tanhf(x * k) / tanhf(k) }
+            out[i] = x
+        }
+        if c.echo > 0 {
+            let d = Int(0.19 * sr)
+            for tap in 1...4 {
+                let gain = Float(pow(c.echo * 0.7, Double(tap)))
+                let off = d * tap
+                guard off < frames else { break }
+                for i in stride(from: frames - 1, through: off, by: -1) { out[i] += out[i - off] * gain }
+            }
+        }
+        let peak = out.reduce(Float(0)) { max($0, abs($1)) }
+        if peak > 0 { let k = 0.708 / peak; for i in 0..<frames { out[i] *= k } }
+        let fade = min(frames, Int(0.01 * sr))
+        for k in 0..<fade { out[frames - 1 - k] *= Float(k) / Float(max(1, fade)) }
+        return out
+    }
+
+    static func render(custom c: CustomSFX, seed: UInt64 = 7, to url: URL) throws {
+        try writeM4A(samples(custom: c, seed: seed), sampleRate: sampleRate, to: url)
+    }
+
+    /// Rule-based sound design when no language model answers: builds new sounds from the words of the action.
+    static func designCustom(for text: String) -> [CustomSFX] {
+        let s = text.lowercased()
+        var out: [CustomSFX] = []
+        if s.contains("door") { out.append(CustomSFX(name: "Door thud", source: "both", startHz: 220, endHz: 70, seconds: 0.7, attack: 0.004, decay: 0.25, grit: 0.2, echo: 0.15)) }
+        if s.contains("phone") || s.contains("buzz") { out.append(CustomSFX(name: "Phone buzz", source: "pulse", startHz: 180, endHz: 180, seconds: 1.4, attack: 0.01, decay: 0.9, tremoloHz: 12)) }
+        if s.contains("wind") || s.contains("gust") { out.append(CustomSFX(name: "Wind gust", source: "noise", startHz: 400, endHz: 1400, seconds: 3, attack: 0.8, decay: 0.7)) }
+        if s.contains("step") || s.contains("walk") { out.append(CustomSFX(name: "Footstep", source: "noise", startHz: 1800, endHz: 300, seconds: 0.25, attack: 0.002, decay: 0.15, grit: 0.1)) }
+        if s.contains("water") || s.contains("drip") { out.append(CustomSFX(name: "Water drip", source: "tone", startHz: 900, endHz: 2400, seconds: 0.3, attack: 0.002, decay: 0.2, echo: 0.4)) }
+        if s.contains("alarm") || s.contains("siren") { out.append(CustomSFX(name: "Alarm", source: "tone", startHz: 700, endHz: 1100, seconds: 2.5, attack: 0.02, decay: 0.95, tremoloHz: 3, grit: 0.3)) }
+        if s.contains("power") || s.contains("energy") || s.contains("charge") { out.append(CustomSFX(name: "Energy charge", source: "both", startHz: 120, endHz: 2200, seconds: 2.2, attack: 1.2, decay: 0.4, tremoloHz: 18, grit: 0.25, echo: 0.2)) }
+        return Array(out.prefix(2))
+    }
+}

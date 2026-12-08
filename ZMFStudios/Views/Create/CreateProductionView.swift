@@ -26,7 +26,22 @@ struct CreateProductionView: View {
 
     var body: some View {
         Form {
+            if let incoming = DocumentInbox.shared.pending {
+                Section("Received file") {
+                    NavigationLink { AutopilotStartView(preloaded: incoming) } label: {
+                        Label("Start Autopilot with \(incoming.lastPathComponent.split(separator: "-").dropFirst(5).joined(separator: "-"))", systemImage: "tray.and.arrow.down.fill")
+                    }
+                    Button("Dismiss", role: .destructive) { DocumentInbox.shared.pending = nil }
+                }
+            }
             Section {
+                NavigationLink { AutopilotStartView() } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("Autopilot — upload a development plan", systemImage: "wand.and.stars.inverse").font(ZMF.label(15)).foregroundStyle(ZMF.gold)
+                        Text("J.A.R.V.I.S. reads it and makes the whole production: screenplay, casting, storyboards, VFX, SFX, voices, filming and the final cut. You approve each stage.")
+                            .font(ZMF.label(11)).foregroundStyle(ZMF.muted)
+                    }
+                }
                 NavigationLink { ProductionLibraryView() } label: { Label("Production Library", systemImage: "books.vertical") }
                 Button { created = DemoContent.installSynchronisedMotion(context: context) } label: {
                     Label("Open demo: Synchronised Motion — Season 1", systemImage: "figure.pool.swim")
@@ -51,7 +66,7 @@ struct CreateProductionView: View {
                         Text("15 s teaser").tag(15); Text("30 s teaser").tag(30); Text("60 s trailer").tag(60); Text("90 s trailer").tag(90); Text("120 s theatrical").tag(120)
                     }
                 }
-                Text("V0.1.0 produces LIVE ACTION only.").font(ZMF.label(11)).foregroundStyle(ZMF.muted)
+                Text("V0.2.0: live-action productions, filmed with your cast as labelled virtual-production renders or real footage.").font(ZMF.label(11)).foregroundStyle(ZMF.muted)
             }
             Section("Genres") { FlowChips(options: OnboardingView.allGenres, selection: $genres) }
             Section("Story source") {
@@ -59,8 +74,9 @@ struct CreateProductionView: View {
                 Text(adaptation.guidance).font(ZMF.label(11)).foregroundStyle(ZMF.muted)
                 if adaptation == .original {
                     TextField("Write your story idea, characters and world…", text: $prompt, axis: .vertical).lineLimit(4...12)
+                    Button { importingBook = true } label: { Label("Fill from a document (treatment, pitch, notes)", systemImage: "doc.text") }
                 } else {
-                    Button { importingBook = true } label: { Label(book == nil ? "Import book (PDF, EPUB, TXT, Fountain)" : "Replace book", systemImage: "book") }
+                    Button { importingBook = true } label: { Label(book == nil ? "Import book (PDF, EPUB, Word, RTF, TXT, Fountain)" : "Replace book", systemImage: "book") }
                     if importProgress > 0 && importProgress < 1 { ProgressView(value: importProgress) }
                     if let book {
                         LabeledValue(label: "Book", value: book.title)
@@ -82,8 +98,8 @@ struct CreateProductionView: View {
         .background(CinematicBackground())
         .navigationTitle("Create Production")
         .navigationDestination(item: $created) { ProductionDetailView(production: $0) }
-        .fileImporter(isPresented: $importingBook, allowedContentTypes: [.pdf, .epub, .plainText, .zmfFountain, .text]) { r in
-            if case .success(let url) = r { importBook(url) }
+        .documentPicker(isPresented: $importingBook) { url in
+            if adaptation == .original { fillPrompt(from: url) } else { importBook(url) }
         }
     }
 
@@ -91,6 +107,20 @@ struct CreateProductionView: View {
         let hasTitle = !title.trimmingCharacters(in: .whitespaces).isEmpty
         if adaptation == .original { return hasTitle && !prompt.isEmpty }
         return hasTitle && book != nil && rightsConfirmed
+    }
+
+    /// Original stories: a treatment/pitch document becomes the story prompt (the full text, not a summary).
+    private func fillPrompt(from url: URL) {
+        importStatus = "Reading \(url.lastPathComponent)…"
+        Task {
+            do {
+                let doc = try await BookImporter.importBook(at: url)
+                let text = doc.chapters.map { $0.title.hasPrefix("Section") ? $0.text : $0.title + "\n" + $0.text }.joined(separator: "\n\n")
+                prompt = String(text.prefix(40_000))
+                if title.isEmpty { title = doc.title }
+                importStatus = "Loaded \(TextUtils.wordCount(text)) words from \(doc.format)."
+            } catch { importStatus = error.localizedDescription }
+        }
     }
 
     private func importBook(_ url: URL) {

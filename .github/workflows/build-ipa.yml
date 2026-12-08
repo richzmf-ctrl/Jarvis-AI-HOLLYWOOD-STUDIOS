@@ -39,6 +39,15 @@ jobs:
       - name: Privacy check (no networking in the app)
         run: scripts/privacy_check.sh
 
+      - name: Cache llama.cpp XCFramework
+        uses: actions/cache@v4
+        with:
+          path: Vendor
+          key: llama-${{ hashFiles('scripts/fetch_llama.sh') }}
+
+      - name: Fetch llama.cpp XCFramework (prebuilt, MIT)
+        run: scripts/fetch_llama.sh
+
       - name: Generate Xcode project (XcodeGen)
         run: |
           brew install xcodegen
@@ -77,7 +86,7 @@ jobs:
           rm -rf Payload && mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/ZMFStudios.app Payload/
           mkdir -p Payload/ZMFStudios.app/BundledModels
-          cp -R models/PocketTTS models/StableDiffusion models/bundle-info.json Payload/ZMFStudios.app/BundledModels/
+          cp -R models/PocketTTS models/StableDiffusion models/LLM models/bundle-info.json Payload/ZMFStudios.app/BundledModels/
           cat Payload/ZMFStudios.app/BundledModels/bundle-info.json
           du -sh Payload/ZMFStudios.app/BundledModels/*
           VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Payload/ZMFStudios.app/Info.plist)
@@ -112,8 +121,8 @@ jobs:
           prerelease: ${{ !startsWith(github.ref, 'refs/tags/v') }}
           files: ${{ env.IPA_NAME }}
           body: |
-            Unsigned IPA for ZMF Hollywood Studios V0.1.0 — The Rise of Hollywood.
-            Bundled on-device AI: Core ML Stable Diffusion (images) and Pocket TTS via sherpa-onnx (voice cloning). See docs/MODELS_AND_LICENSES.md.
+            Unsigned IPA for ZMF Hollywood Studios V0.2.0.
+            Bundled on-device AI: Qwen3 4B via llama.cpp (screenwriting), Core ML Stable Diffusion (images) and Pocket TTS via sherpa-onnx (voice cloning). See docs/MODELS_AND_LICENSES.md.
             Sign and install it with your own signing service (e.g. Signulous) or Apple Developer account.
             See docs/INSTALL.md.
 
@@ -126,6 +135,15 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
+      - name: Cache llama.cpp XCFramework
+        uses: actions/cache@v4
+        with:
+          path: Vendor
+          key: llama-${{ hashFiles('scripts/fetch_llama.sh') }}
+
+      - name: Fetch llama.cpp XCFramework (prebuilt, MIT)
+        run: scripts/fetch_llama.sh
+
       - name: Generate project
         run: |
           brew install xcodegen

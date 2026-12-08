@@ -29,7 +29,7 @@ enum CapabilityStatus: String, Codable {
     case available = "Available"
     case needsModel = "Needs model import"
     case unavailable = "Not available"
-    case notSupported = "Not supported in V0.1.0"
+    case notSupported = "Not supported in V0.2.0"
 
     var isUsable: Bool { self == .verified || self == .available }
 }
@@ -117,6 +117,7 @@ final class ModelRegistry {
 
     var diffusionModel: ModelManifest? { manifests.first { $0.category == .textToImage } }
     var voiceCloneModel: ModelManifest? { manifests.first { $0.category == .voiceCloning } }
+    var languageModel: ModelManifest? { manifests.first { $0.category == .language } }
     func folder(for m: ModelManifest) -> URL? {
         guard let f = m.folderName else { return nil }
         if f.hasPrefix(Self.bundlePrefix) {
@@ -159,8 +160,11 @@ final class ModelRegistry {
         let sdStatus: CapabilityStatus = sd == nil ? .needsModel : (sd?.benchmarkSeconds != nil ? .verified : .available)
         let img2img = sd?.operations.contains("image-to-image") ?? false
         return [
-            .init(category: .language, status: llm.available ? .available : .unavailable, engine: "Apple On-Device Foundation Model",
-                  explanation: llm.available ? "Writes outlines, screenplays and analysis on-device. ~4k-token context, so books are processed hierarchically." : llm.reason,
+            .init(category: .language, status: LlamaEngine.isAvailable || llm.available ? .available : .unavailable,
+                  engine: LlamaEngine.isAvailable ? LlamaRuntime.shared.displayName : "Apple On-Device Foundation Model",
+                  explanation: LlamaEngine.isAvailable
+                    ? "Built into this IPA: reads your development plan and books, writes outlines and full screenplays, designs shots, VFX and SFX — on the iPhone's GPU, offline, free. 6k-token context, so long books are processed chapter by chapter."
+                    : (llm.available ? "Writes outlines, screenplays and analysis on-device. ~4k-token context, so books are processed hierarchically." : llm.reason),
                   alternative: "Structured Draft Engine (rule-based, clearly labelled — not AI) builds scene skeletons from your source text."),
             .init(category: .textToImage, status: sdStatus, engine: sd?.displayName ?? "Core ML Stable Diffusion",
                   explanation: sd == nil ? "This build has no bundled image model. Import a compiled Core ML Stable Diffusion model (e.g. a 6-bit palettized SD 1.5/2.1 'split-einsum' build) from Files." : "Generates 512px live-action stills, headshots, posters and storyboards on the Neural Engine.",
@@ -175,7 +179,7 @@ final class ModelRegistry {
                   explanation: "Photorealistic text-to-video at the quality of your reference trailer currently needs data-centre GPUs. Not possible on-device today.",
                   alternative: "Film or import live-action footage; J.A.R.V.I.S. plans, edits, grades, mixes and assembles it."),
             .init(category: .poseConditioned, status: .notSupported, engine: "Vision body-pose (analysis only)",
-                  explanation: "Pose extraction from reference video works (Vision). Pose-conditioned generation needs a ControlNet Core ML model; not wired in V0.1.0.",
+                  explanation: "Pose extraction from reference video works (Vision). Pose-conditioned generation needs a ControlNet Core ML model; not wired in V0.2.0.",
                   alternative: "Motion references are stored for the stunt-double profile."),
             .init(category: .facialPerformance, status: .unavailable, engine: "—", explanation: "No verified on-device facial reenactment model.", alternative: "Film the performance."),
             .init(category: .lipSync, status: .unavailable, engine: "—", explanation: "No verified on-device photoreal lip-sync model.", alternative: "Virtual Production animates the performer's mouth from the dialogue's loudness (2.5D puppet, labelled). Or record dialogue on set."),

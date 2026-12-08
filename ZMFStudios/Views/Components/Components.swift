@@ -164,7 +164,7 @@ struct JobBanner: View {
                         Image(systemName: "cpu").foregroundStyle(ZMF.gold)
                         Text(title).font(ZMF.label(13)).foregroundStyle(.white)
                         Spacer()
-                        Button("Pause") { jarvis.cancel() }.font(ZMF.caps(11)).foregroundStyle(ZMF.gold)
+                        Button("Pause") { if ProductionAutopilot.shared.isRunning { ProductionAutopilot.shared.cancel() } else { jarvis.cancel() } }.font(ZMF.caps(11)).foregroundStyle(ZMF.gold)
                     }
                     XPBar(fraction: jarvis.activeProgress, height: 4)
                     Text(jarvis.activeStatus).font(ZMF.label(11)).foregroundStyle(ZMF.muted).lineLimit(1)

@@ -19,6 +19,7 @@ struct ZMFStudiosApp: App {
                 .preferredColorScheme(.dark)
                 .tint(ZMF.gold)
                 .task {
+                    ProductionAutopilot.shared.jarvis = jarvis
                     await jarvis.bootstrap(container: container)
                     OmniverseSeeder.ensureFounded(container.mainContext)
                     AutonomousStudio.shared.attach(container: container, jarvis: jarvis)
@@ -53,6 +54,11 @@ struct RootView: View {
             } else {
                 OnboardingView()
             }
+        }
+        // Files shared to ZMF Studios ("Open in…", share sheet, Files) land in the Create tab, ready for Autopilot.
+        .onOpenURL { url in
+            DocumentInbox.shared.receive(url)
+            tab = 3
         }
     }
 }

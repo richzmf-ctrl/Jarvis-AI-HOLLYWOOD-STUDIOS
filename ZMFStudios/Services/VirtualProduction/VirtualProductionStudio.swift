@@ -26,6 +26,9 @@ struct SFXCue: Codable, Hashable, Identifiable {
     var effect: SoundEffects.Effect
     var at: Double
     var volume: Float = 0.9
+    /// A sound designed by J.A.R.V.I.S. and synthesised from scratch (replaces `effect` when set).
+    var custom: CustomSFX? = nil
+    var label: String { custom.map { "\($0.name) (designed)" } ?? effect.rawValue }
 }
 
 struct FilmingOptions {
@@ -33,6 +36,8 @@ struct FilmingOptions {
     var cgiSet: CGISet?            // nil → suggested from the scene
     var move: CameraMove?          // nil → suggested from the shot type
     var effects: [VFXEffect] = []
+    /// Particle effects J.A.R.V.I.S. designed for this shot (colour, shape, motion…), drawn procedurally.
+    var customVFX: [CustomVFX] = []
     var sfx: [SFXCue] = []
     var ambience: ProceduralAudio.Preset?
     var autoAmbience = true
@@ -291,9 +296,10 @@ enum VirtualProductionStudio {
         var results: [FilmingResult] = []
         for (i, shot) in shots.enumerated() {
             try Task.checkCancellation()
-            var o = FilmingOptions.suggested(for: shot)
+            var o = FilmingOptions.designed(for: shot)
             if let base {
-                o.backdrop = base.backdrop; o.outputHeight = base.outputHeight; o.voice = base.voice; o.fps = base.fps
+                if base.backdrop != .auto { o.backdrop = base.backdrop }
+                o.outputHeight = base.outputHeight; o.voice = base.voice; o.fps = base.fps
                 if base.cgiSet != nil { o.cgiSet = base.cgiSet }
                 if !base.effects.isEmpty { o.effects = base.effects }
             }
@@ -449,6 +455,7 @@ enum VirtualProductionStudio {
         let grainSource = CIFilter(name: "CIRandomGenerator")?.outputImage
         let grade = options.grade
         let effects = options.effects
+        let customVFX = options.customVFX
         let aspect = options.aspect
         let total = seconds
         let silent = MediaStore.newURL(in: MediaStore.temp, ext: "mp4")
@@ -495,6 +502,9 @@ enum VirtualProductionStudio {
                 frame = img.composited(over: frame).cropped(to: rect)
             }
             frame = VFXLibrary.apply(effects, to: frame, t: t, duration: total, seed: UInt64(truncatingIfNeeded: seed))
+            if !customVFX.isEmpty, let layer = VFXLibrary.customLayer(customVFX, t: t, size: size, seed: UInt64(truncatingIfNeeded: seed)) {
+                frame = layer.composited(over: frame).cropped(to: rect)
+            }
             frame = Grader.apply(grade, lut: nil, to: frame)
             if let ratio = aspect.letterboxRatio { frame = Grader.letterbox(frame, size: size, ratio: ratio) }
             if let g = grainSource {
@@ -522,12 +532,14 @@ enum VirtualProductionStudio {
         }
         for cue in options.sfx where cue.at < total {
             let u = MediaStore.newURL(in: MediaStore.temp, ext: "m4a")
-            try? SoundEffects.render(cue.effect, seed: UInt64(truncatingIfNeeded: seed), to: u)
+            if let c = cue.custom { try? SoundEffects.render(custom: c, seed: UInt64(truncatingIfNeeded: seed), to: u) }
+            else { try? SoundEffects.render(cue.effect, seed: UInt64(truncatingIfNeeded: seed), to: u) }
             tracks.append(.init(url: u, start: cue.at, volume: cue.volume))
             temps.append(u)
         }
-        if !options.sfx.isEmpty { notes.append("SFX: " + options.sfx.map(\.effect.rawValue).joined(separator: ", ") + ".") }
-        if !effects.isEmpty { notes.append("VFX: " + effects.map(\.rawValue).joined(separator: ", ") + ".") }
+        if !options.sfx.isEmpty { notes.append("SFX: " + options.sfx.map(\.label).joined(separator: ", ") + ".") }
+        let vfxNames = effects.map(\.rawValue) + options.customVFX.map { "\($0.name) (designed)" }
+        if !vfxNames.isEmpty { notes.append("VFX: " + vfxNames.joined(separator: ", ") + ".") }
         let out = MediaStore.newURL(in: MediaStore.video, ext: "mp4")
         try await AudioMux.mux(video: silent, tracks: tracks, to: out)
         for u in temps { try? FileManager.default.removeItem(at: u) }

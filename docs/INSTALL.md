@@ -2,7 +2,7 @@
 
 ## 1. Download from GitHub
 Actions → **Build ZMF Studios IPA** → latest successful run → *Artifacts* → **ZMFStudios-IPA**. Unzip it to get
-`ZMFStudios-0.1.0-<build>-unsigned.ipa`. (Artifacts expire after 90 days; tagged releases do not.)
+`ZMFStudios-0.2.0-<build>-unsigned.ipa`. (Artifacts expire after 90 days; tagged releases do not.)
 
 ## 2. Sign and install (Signulous or similar)
 1. Upload the `.ipa` to your signing service and sign it with your registered device certificate.

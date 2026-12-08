@@ -4,7 +4,7 @@ import SwiftData
 /// Current schema. Changes since 0.1.0 only ADD models and ADD properties with defaults, so SwiftData migrates
 /// existing stores automatically (lightweight) and actors, careers and productions survive the update.
 enum ZMFSchema {
-    static let version = Schema.Version(0, 3, 0)
+    static let version = Schema.Version(0, 4, 0)
     static var models: [any PersistentModel.Type] {
         [Studio.self, DigitalActor.self, ConsentRecord.self, ActorReference.self, VoiceSample.self, CareerEvent.self, Award.self,
          Production.self, StoryCharacter.self, FilmClip.self, Episode.self, SceneItem.self, Shot.self, Take.self, ScreenplayRevision.self, CutVersion.self,

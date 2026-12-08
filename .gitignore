@@ -6,3 +6,5 @@ Payload/
 *.xcresult
 .DS_Store
 xcuserdata/
+Vendor/
+models/

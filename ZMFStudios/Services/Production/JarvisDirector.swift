@@ -39,7 +39,7 @@ final class JarvisDirector {
     /// Loads (and on first launch, compiles for the Neural Engine) the image model in the background, so the first
     /// headshot or storyboard doesn't wait for it. Skipped in Low Power Mode or when the iPhone is warm.
     func prewarmImageModel() {
-        guard let engine = diffusionEngine(), !engine.isLoaded, device.canRunHeavyJob,
+        guard let engine = diffusionEngine(), !engine.isLoaded, device.canRunHeavyJob, !LlamaRuntime.shared.isLoaded,
               !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
         imageModelWarm = false
         Task.detached(priority: .utility) { [weak self] in
@@ -80,6 +80,7 @@ final class JarvisDirector {
             context.insert(j)
             return j
         }()
+        prepareForLanguage()
         let pipeline = ScreenplayPipeline(production: production, context: context, engine: languageEngine, profile: profile(context))
         pipeline.onProgress = { [weak self] p, s in
             self?.activeProgress = p
@@ -125,8 +126,20 @@ final class JarvisDirector {
 
     func unloadHeavyModels() {
         if let engine = diffusion { Task.detached(priority: .utility) { engine.unload() } }
+        LlamaRuntime.shared.unload()
         imageModelWarm = false
-        say("Unloaded image model to free memory.")
+        say("Unloaded image and language models to free memory.")
+    }
+
+    /// One big model in memory at a time: the writer and the image model take turns.
+    func prepareForLanguage() {
+        guard LlamaEngine.isAvailable, let engine = diffusion, engine.isLoaded else { return }
+        Task.detached(priority: .utility) { engine.unload() }
+        imageModelWarm = false
+    }
+
+    func prepareForImages() {
+        if LlamaRuntime.shared.isLoaded { LlamaRuntime.shared.unload() }
     }
 
     /// Generates a real image locally. Returns nil with an explanation if no model is installed.
@@ -136,6 +149,7 @@ final class JarvisDirector {
             return (nil, "No text-to-image model installed. Import a Core ML Stable Diffusion folder in Model Manager.")
         }
         guard device.canRunHeavyJob else { return (nil, "Device is too hot (\(device.thermalLabel)). Let it cool, then retry.") }
+        prepareForImages()
         let steps = profile(context).diffusionSteps
         activeJobTitle = "Generating image"
         activeStatus = engine.isLoaded ? "Starting…" : "Loading image model (first image only)…"

@@ -435,3 +435,112 @@ enum FootageVFX {
         return (h, mx == 0 ? 0 : d / mx, mx)
     }
 }
+
+// MARK: - Effects J.A.R.V.I.S. designs itself
+
+/// A new particle effect described by parameters (by the language model or the rule-based designer) and drawn
+/// procedurally every frame: fireflies, ash, petals, plasma, confetti, pollen… whatever the scene needs.
+struct CustomVFX: Codable, Hashable {
+    var name: String = "Custom particles"
+    var shape: String = "dot"         // dot | streak | ring | spark | glow
+    var count: Int = 120
+    var r: Double = 1, g: Double = 1, b: Double = 1
+    var size: Double = 3              // radius in px at 720p
+    var speed: Double = 0.15          // screen heights per second
+    var direction: String = "drift"   // up | down | left | right | swirl | drift | burst
+    var glow: Double = 0.4            // 0…1 halo
+    var twinkle: Double = 0.3         // 0…1 flicker
+    var opacity: Double = 0.8
+
+    func clamped() -> CustomVFX {
+        var c = self
+        func unit(_ v: Double, _ d: Double) -> Double { v.isFinite ? min(1, max(0, v)) : d }
+        c.shape = ["dot", "streak", "ring", "spark", "glow"].contains(shape.lowercased()) ? shape.lowercased() : "dot"
+        c.direction = ["up", "down", "left", "right", "swirl", "drift", "burst"].contains(direction.lowercased()) ? direction.lowercased() : "drift"
+        c.count = min(400, max(5, count))
+        c.r = unit(r > 1 ? r / 255 : r, 1); c.g = unit(g > 1 ? g / 255 : g, 1); c.b = unit(b > 1 ? b / 255 : b, 1)
+        c.size = min(30, max(0.5, size.isFinite ? size : 3))
+        c.speed = min(2.5, max(0, speed.isFinite ? speed : 0.15))
+        c.glow = unit(glow, 0.4); c.twinkle = unit(twinkle, 0.3); c.opacity = min(1, max(0.1, opacity.isFinite ? opacity : 0.8))
+        if c.name.trimmingCharacters(in: .whitespaces).isEmpty { c.name = "Custom particles" }
+        return c
+    }
+
+    /// Rule-based designs when no language model answers.
+    static func design(for text: String) -> [CustomVFX] {
+        let s = text.lowercased()
+        var out: [CustomVFX] = []
+        if s.contains("firefl") || s.contains("summer night") { out.append(CustomVFX(name: "Fireflies", shape: "glow", count: 45, r: 0.85, g: 1, b: 0.35, size: 2.5, speed: 0.04, direction: "drift", glow: 0.9, twinkle: 0.8)) }
+        if s.contains("petal") || s.contains("blossom") || s.contains("wedding") { out.append(CustomVFX(name: "Falling petals", shape: "dot", count: 70, r: 1, g: 0.7, b: 0.8, size: 4, speed: 0.1, direction: "down", glow: 0.1, twinkle: 0.1)) }
+        if s.contains("ash") || s.contains("ruin") || s.contains("aftermath") { out.append(CustomVFX(name: "Drifting ash", shape: "dot", count: 140, r: 0.75, g: 0.73, b: 0.7, size: 2, speed: 0.06, direction: "down", glow: 0, twinkle: 0.1, opacity: 0.6)) }
+        if s.contains("confetti") || s.contains("party") || s.contains("celebrat") || s.contains("victory") { out.append(CustomVFX(name: "Confetti", shape: "streak", count: 160, r: 1, g: 0.82, b: 0.3, size: 3, speed: 0.25, direction: "down", glow: 0, twinkle: 0.5)) }
+        if s.contains("plasma") || s.contains("power") || s.contains("energy") { out.append(CustomVFX(name: "Energy motes", shape: "spark", count: 120, r: 0.4, g: 0.8, b: 1, size: 2.5, speed: 0.5, direction: "burst", glow: 0.8, twinkle: 0.7)) }
+        if s.contains("star") && (s.contains("sky") || s.contains("night")) { out.append(CustomVFX(name: "Starfield", shape: "glow", count: 160, r: 0.9, g: 0.95, b: 1, size: 1.2, speed: 0, direction: "drift", glow: 0.5, twinkle: 0.9)) }
+        return Array(out.prefix(2))
+    }
+}
+
+extension VFXLibrary {
+    static func customLayer(_ list: [CustomVFX], t: Double, size: CGSize, seed: UInt64) -> CIImage? {
+        guard !list.isEmpty else { return nil }
+        let w = Int(size.width), h = Int(size.height)
+        guard w > 0, h > 0, let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        for (i, v) in list.enumerated() { drawCustom(v.clamped(), in: ctx, t: t, size: size, seed: seed &+ UInt64(i * 104_729)) }
+        guard let cg = ctx.makeImage() else { return nil }
+        return CIImage(cgImage: cg)
+    }
+
+    static func drawCustom(_ v: CustomVFX, in ctx: CGContext, t: Double, size: CGSize, seed: UInt64) {
+        var rng = SeededRandom(seed: seed)
+        let W = Double(size.width), H = Double(size.height), s = H / 720
+        func frac(_ x: Double) -> Double { x - floor(x) }
+        ctx.setLineCap(.round)
+        for _ in 0..<v.count {
+            let x0 = rng.unit(), y0 = rng.unit(), ph = rng.unit() * 6.283, sp = v.speed * (0.6 + 0.8 * rng.unit())
+            let rad = v.size * (0.6 + 0.8 * rng.unit()) * s
+            var x: Double, y: Double, dx = 0.0, dy = 0.0
+            switch v.direction {
+            case "up": x = frac(x0 + 0.01 * sin(t + ph)) * W; y = frac(y0 + sp * t) * H; dy = 1
+            case "down": x = frac(x0 + 0.015 * sin(t * 0.8 + ph)) * W; y = frac(y0 - sp * t) * H; dy = -1
+            case "left": x = frac(x0 - sp * t * H / W) * W; y = y0 * H; dx = -1
+            case "right": x = frac(x0 + sp * t * H / W) * W; y = y0 * H; dx = 1
+            case "swirl":
+                let ang = x0 * 6.283 + (0.3 + sp * 2) * t, r0 = 0.1 + y0 * 0.4
+                x = W / 2 + cos(ang) * r0 * H * 1.1; y = H / 2 + sin(ang) * r0 * H * 0.6
+                dx = -sin(ang); dy = cos(ang)
+            case "burst":
+                let ang = x0 * 6.283, r = frac(y0 + sp * t) * 0.75 * H
+                x = W / 2 + cos(ang) * r; y = H / 2 + sin(ang) * r
+                dx = cos(ang); dy = sin(ang)
+            default:
+                x = frac(x0 + 0.01 * t + 0.012 * sin(t * 0.7 + ph)) * W
+                y = frac(y0 + 0.01 * cos(t * 0.5 + ph) + sp * 0.2 * t) * H
+            }
+            let tw = (1 - v.twinkle) + v.twinkle * max(0, sin(t * 5 + ph))
+            let a = v.opacity * tw
+            guard a > 0.01 else { continue }
+            let color = UIColor(red: v.r, green: v.g, blue: v.b, alpha: a)
+            if v.glow > 0 {
+                let hr = rad * (2.5 + 3 * v.glow)
+                ctx.setFillColor(color.withAlphaComponent(a * 0.18 * v.glow).cgColor)
+                ctx.fillEllipse(in: CGRect(x: x - hr, y: y - hr, width: hr * 2, height: hr * 2))
+            }
+            switch v.shape {
+            case "streak", "spark":
+                let len = (v.shape == "spark" ? 6 : 10) * rad * (0.5 + sp)
+                let (ux, uy) = (dx == 0 && dy == 0) ? (cos(ph), sin(ph)) : (dx, dy)
+                ctx.setStrokeColor(color.cgColor)
+                ctx.setLineWidth(max(1, rad * (v.shape == "spark" ? 0.5 : 0.8)))
+                ctx.move(to: CGPoint(x: x, y: y)); ctx.addLine(to: CGPoint(x: x - ux * len, y: y - uy * len))
+                ctx.strokePath()
+            case "ring":
+                ctx.setStrokeColor(color.cgColor); ctx.setLineWidth(max(1, rad * 0.35))
+                ctx.strokeEllipse(in: CGRect(x: x - rad, y: y - rad, width: rad * 2, height: rad * 2))
+            default:
+                ctx.setFillColor(color.cgColor)
+                ctx.fillEllipse(in: CGRect(x: x - rad, y: y - rad, width: rad * 2, height: rad * 2))
+            }
+        }
+    }
+}

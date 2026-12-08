@@ -55,6 +55,33 @@ fi
 IFS='|' read -r REPO PICK LIC < "$OUT/StableDiffusion/.source"
 INFO+=("{\"id\":\"builtin-sd\",\"displayName\":\"Stable Diffusion — $(basename "$REPO") (built-in, Core ML)\",\"source\":\"huggingface.co/$REPO · $PICK\",\"license\":\"$LIC\"}")
 
+# 3) Screenwriter: Qwen3 4B Instruct (2507), GGUF Q4_K_M, run by llama.cpp. Apache-2.0.
+if ! ls "$OUT"/LLM/*.gguf >/dev/null 2>&1; then
+  LLM_REPOS="${LLM_REPOS:-unsloth/Qwen3-4B-Instruct-2507-GGUF bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF Qwen/Qwen3-4B-GGUF}"
+  LPICK=""; LREPO=""
+  for r in $LLM_REPOS; do
+    if curl -fsSL --retry 3 "https://huggingface.co/api/models/$r" -o "$WORK/llm.json"; then
+      LPICK=$(python3 - "$WORK/llm.json" <<'PY'
+import json, re, sys
+files = [s["rfilename"] for s in json.load(open(sys.argv[1])).get("siblings", [])]
+for pat in [r"Q4_K_M\.gguf$", r"q4_k_m\.gguf$", r"Q4_K_S\.gguf$"]:
+    hits = sorted(f for f in files if re.search(pat, f) and "/" not in f)
+    if hits: print(hits[0]); break
+PY
+)
+      if [ -n "$LPICK" ]; then LREPO="$r"; break; fi
+    fi
+  done
+  if [ -z "$LPICK" ]; then echo "::error::No Qwen3 4B GGUF found"; exit 1; fi
+  echo "Downloading $LREPO/$LPICK …"
+  rm -rf "$OUT/LLM" && mkdir -p "$OUT/LLM"
+  curl -fSL --retry 4 -o "$OUT/LLM/$LPICK" "https://huggingface.co/$LREPO/resolve/main/$LPICK"
+  printf 'Qwen3 4B Instruct (GGUF)\nSource: https://huggingface.co/%s (%s)\nLicence: Apache-2.0 (Qwen3 by Alibaba Cloud)\nRun with llama.cpp (MIT).\n' "$LREPO" "$LPICK" > "$OUT/LLM/LICENSE.txt"
+  echo "$LREPO|$LPICK" > "$OUT/LLM/.source"
+fi
+IFS='|' read -r LREPO LPICK < "$OUT/LLM/.source"
+INFO+=("{\"id\":\"builtin-llm\",\"displayName\":\"Qwen3 4B Instruct — $LPICK (built-in, llama.cpp)\",\"source\":\"huggingface.co/$LREPO · $LPICK\",\"license\":\"Apache-2.0 (Qwen3); llama.cpp MIT\"}")
+
 ( IFS=,; echo "[${INFO[*]}]" ) > "$OUT/bundle-info.json"
 python3 -m json.tool "$OUT/bundle-info.json" >/dev/null
 rm -rf "$WORK"

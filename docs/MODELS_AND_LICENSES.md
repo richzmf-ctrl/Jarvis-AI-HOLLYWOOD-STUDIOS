@@ -14,6 +14,16 @@ Everything runs on the iPhone, offline, with no accounts, credits or fees.
 `BundledModels/bundle-info.json` records the exact source and licence of the build you installed; the Model Manager shows it.
 Attribution: *Pocket TTS © Kyutai, CC-BY-4.0.*
 
+### Built-in language model (V0.2.0)
+
+| | |
+|---|---|
+| Model | Qwen3 4B Instruct 2507, GGUF Q4_K_M (≈2.5 GB), first available of `unsloth/Qwen3-4B-Instruct-2507-GGUF`, `bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF`, `Qwen/Qwen3-4B-GGUF` |
+| Licence | Apache-2.0 (Alibaba Cloud Qwen team) |
+| Runtime | llama.cpp prebuilt XCFramework, release `b6500` (MIT), Metal GPU offload |
+| Context | 6,144 tokens; long plans/books are condensed chunk by chunk, never truncated silently |
+| Memory | ≈2.5 GB weights (memory-mapped) + ≈0.9 GB KV cache; unloaded before image generation and filming |
+
 ### Demo actor reference voices
 `Resources/DemoVoices/demo_*.wav` are **synthetic** voices of the ten **fictional** demo actors. They were generated with
 KittenTTS micro v0.8 (Apache-2.0) and pitch-shifted (`scripts/voice_tools/`). No real person's voice was recorded or cloned.

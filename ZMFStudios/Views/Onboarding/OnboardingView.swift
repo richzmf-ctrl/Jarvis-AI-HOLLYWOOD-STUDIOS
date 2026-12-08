@@ -75,7 +75,7 @@ struct OnboardingView: View {
                 }
                 GlassCard {
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionHeader(title: "Preferred genres", subtitle: "Live action only in V0.1.0")
+                        SectionHeader(title: "Preferred genres", subtitle: "Live action only in V0.2.0")
                         FlowChips(options: Self.allGenres, selection: $genres)
                     }
                 }

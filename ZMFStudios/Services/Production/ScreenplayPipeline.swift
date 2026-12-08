@@ -31,10 +31,23 @@ final class ScreenplayPipeline {
 
     private func note(_ s: String) { log.append(s) }
 
+    /// AI calls made / answered — reported honestly in the revision note.
+    private(set) var aiCalls = 0
+    private(set) var aiAnswers = 0
+
     private func ask(_ system: String, _ prompt: String, tokens: Int? = nil, temperature: Double = 0.8) async -> String? {
         guard engine.isGenerative else { return nil }
-        return try? await engine.generate(system: system, prompt: String(prompt.prefix(engine.promptBudgetCharacters)),
-                                          maxTokens: tokens ?? profile.maxResponseTokens, temperature: temperature)
+        aiCalls += 1
+        do {
+            let r = try await engine.generate(system: system, prompt: String(prompt.prefix(engine.promptBudgetCharacters)),
+                                              maxTokens: tokens ?? profile.maxResponseTokens, temperature: temperature)
+            let t = r.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty { aiAnswers += 1; return t }
+            note("⚠︎ \(engine.name) returned no text for one request (rule-based text used there).")
+        } catch {
+            note("⚠︎ \(engine.name): \(error.localizedDescription) (rule-based text used there).")
+        }
+        return nil
     }
 
     private var storyBrief: String {
@@ -72,7 +85,9 @@ final class ScreenplayPipeline {
                 let issues = ContinuitySupervisor.review(production: production)
                 note("Continuity: \(issues.count) issue(s) flagged")
             case .runtime: await runtimeReview()
-            case .approval: saveRevision(stage: "Draft for approval")
+            case .approval:
+                if engine.isGenerative { note("AI writer: \(engine.name) answered \(aiAnswers) of \(aiCalls) requests.") }
+                saveRevision(stage: "Draft for approval")
             }
             job.completedSteps = stage.rawValue + 1
             job.progress = Double(job.completedSteps) / Double(job.totalSteps)

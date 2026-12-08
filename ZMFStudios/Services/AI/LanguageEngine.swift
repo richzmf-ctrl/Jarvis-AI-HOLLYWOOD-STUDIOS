@@ -83,8 +83,19 @@ struct StructuredDraftEngine: LanguageEngine {
 
 /// Picks the best available local engine.
 enum LanguageEngineRouter {
+    /// 1. The built-in Qwen3 model (llama.cpp, ships inside the IPA, works on any iOS 18 iPhone).
+    /// 2. Apple's on-device model (iOS 26 + Apple Intelligence).  3. The rule-based fallback (labelled "not AI").
     static func best() -> any LanguageEngine {
+        if LlamaEngine.isAvailable { return LlamaEngine() }
         if AppleOnDeviceEngine.availability().available { return AppleOnDeviceEngine() }
         return StructuredDraftEngine()
+    }
+
+    /// Engines to try in order when one fails (e.g. low memory): the caller falls through to the next.
+    static func chain() -> [any LanguageEngine] {
+        var out: [any LanguageEngine] = []
+        if LlamaEngine.isAvailable { out.append(LlamaEngine()) }
+        if AppleOnDeviceEngine.availability().available { out.append(AppleOnDeviceEngine()) }
+        return out
     }
 }

@@ -1,4 +1,4 @@
-# ZMF Hollywood Studios — V0.1.0 "The Rise of Hollywood"
+# ZMF Hollywood Studios — V0.2.0
 
 A native iOS (SwiftUI) app for iPhone 16 Pro: an on-device Hollywood production studio and digital-actor career simulator.
 Everything runs **locally on the iPhone** — no accounts, no credits, no subscriptions, no cloud inference, no networking code.
@@ -18,18 +18,36 @@ Everything runs **locally on the iPhone** — no accounts, no credits, no subscr
 |---|---|---|
 | Core ML **Stable Diffusion** (Apple conversion, split-einsum) | Neural Engine | Actor headshots, storyboards, posters |
 | **Pocket TTS** (Kyutai, CC-BY-4.0) on **sherpa-onnx** | CPU | **Voice cloning** from an actor's authorised 5–15 s sample |
-| Apple Foundation Model | built into iOS 26 | Screenwriting, ideas, analysis |
+| **Qwen3 4B Instruct** (GGUF Q4_K_M, Apache-2.0) on **llama.cpp** | GPU (Metal) | Reads development plans and books, writes full screenplays, designs shots, VFX and SFX |
+| Apple Foundation Model | built into iOS 26 | Backup writer if the bundled model can't load |
 
 The models are downloaded by GitHub Actions while building and copied into `ZMFStudios.app/BundledModels/`; the app itself
-never connects to the internet. Expect an IPA of roughly 1.2–1.8 GB.
+never connects to the internet. Expect an IPA of roughly 3.5–4 GB.
+
+## New in V0.2.0
+
+- **Autopilot** (Create tab): upload your *production development plan* and J.A.R.V.I.S. makes the production: reads the plan →
+  writes the screenplay → casts the characters (creating fictional actors and headshots when needed) → storyboards every shot
+  from `@character` prompts → designs VFX, SFX, CGI sets, camera, ambience and grade per shot (inventing new synthesised
+  sounds and particle effects when the library lacks one) → films every scene with cloned voices → edits and exports the
+  final cut. It stops for **your approval** after the brief, screenplay, cast, storyboards/effects and final cut; "Redo"
+  takes notes. Nothing is published without approval, and adaptations without recorded rights stay private.
+- **A real bundled screenwriter**: V0.1.0 needed Apple Intelligence (iOS 26); without it the screenplay was the rule-based
+  template. V0.2.0 ships its own language model, so the AI writes the screenplay on any iOS 18 iPhone 16 Pro.
+- **Uploads that work**: PDF, EPUB (zip *or* folder), Word .docx, RTF/RTFD, OpenDocument .odt, TXT, Markdown, HTML and
+  Fountain, through a picker that copies files from iCloud Drive and other providers first. You can also share a file to
+  ZMF Studios from any app ("Open in…").
+- **Automated Text → Video / Image → Video** in the Film tab: "J.A.R.V.I.S. directs it" writes `@Name: line` dialogue and
+  designs the effects before filming. In productions, cast-less storyboard frames are filmed image → video; shots with
+  characters use the actors' performers (so faces and lip movement stay consistent).
 
 ## Get the IPA (GitHub only)
 
 1. Open the repository's **Actions** tab → **Build ZMF Studios IPA** → the latest green run.
-2. Download the **ZMFStudios-IPA** artifact (a zip containing `ZMFStudios-0.1.0-<build>-unsigned.ipa`).
+2. Download the **ZMFStudios-IPA** artifact (a zip containing `ZMFStudios-0.2.0-<build>-unsigned.ipa`).
 3. Sign & install it with your signing service (e.g. Signulous) — see [docs/INSTALL.md](docs/INSTALL.md).
 
-To get a permanent download on the Releases page, push a tag (`git tag v0.1.0 && git push origin v0.1.0`) or run the
+To get a permanent download on the Releases page, push a tag (`git tag v0.2.0 && git push origin v0.2.0`) or run the
 workflow manually with **publish_release** ticked.
 
 The IPA is **unsigned**: GitHub cannot sign it for you without your Apple certificate. Signing is a separate,

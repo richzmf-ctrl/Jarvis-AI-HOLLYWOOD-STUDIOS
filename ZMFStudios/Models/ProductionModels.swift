@@ -99,6 +99,14 @@ final class Production {
     var rights: String = RightsStatus.original.rawValue
     var isAutonomous: Bool = false
 
+    // V0.2.0 Autopilot: the uploaded production development plan and where the run stands (all additive).
+    var developmentPlan: String = ""
+    var planFileName: String?
+    var visualStyle: String = ""
+    var autopilotStage: Int = -1          // -1 = not on autopilot; otherwise AutopilotStage.rawValue
+    var autopilotAwaitingApproval: Bool = false
+    var autopilotLog: String = ""
+
     @Relationship(deleteRule: .cascade, inverse: \StoryCharacter.production) var characters: [StoryCharacter] = []
     @Relationship(deleteRule: .cascade, inverse: \Episode.production) var episodes: [Episode] = []
     @Relationship(deleteRule: .cascade, inverse: \ScreenplayRevision.production) var revisions: [ScreenplayRevision] = []
@@ -249,6 +257,8 @@ final class Shot {
     var modelVersion: String = ""
     var status: String = ShotStatus.planned.rawValue
     var storyboardFile: String?
+    /// J.A.R.V.I.S.'s shot design (VFX, SFX incl. custom-synthesised ones, set, camera, ambience, grade) as JSON.
+    var aiDesign: String = ""
     @Relationship(deleteRule: .cascade, inverse: \Take.shot) var takes: [Take] = []
     var scene: SceneItem?
 

@@ -23,6 +23,16 @@ final class SFXAuditioner {
             player?.play()
         } catch {}
     }
+    func play(_ cue: SFXCue) {
+        guard let c = cue.custom else { play(cue.effect); return }
+        let url = MediaStore.newURL(in: MediaStore.temp, ext: "m4a")
+        do {
+            try SoundEffects.render(custom: c, to: url)
+            try? AVAudioSession.sharedInstance().setCategory(.playback)
+            player = try AVAudioPlayer(contentsOf: url)
+            player?.play()
+        } catch {}
+    }
 }
 
 /// Toggle chips for VFX effects.
@@ -69,7 +79,7 @@ struct FilmShotSheet: View {
     init(shot: Shot, production: Production) {
         self.shot = shot
         self.production = production
-        _options = State(initialValue: FilmingOptions.suggested(for: shot))
+        _options = State(initialValue: FilmingOptions.designed(for: shot))
     }
 
     var body: some View {
@@ -108,7 +118,14 @@ struct FilmShotSheet: View {
                     Picker("Grade", selection: $options.grade) { ForEach(ColorGrade.presets, id: \.self) { Text($0.name).tag($0) } }
                     Picker("Resolution", selection: $options.outputHeight) { Text("720p").tag(720); Text("1080p").tag(1080) }.pickerStyle(.segmented)
                 }
-                Section("Visual effects") { VFXChips(selection: $options.effects) }
+                Section("Visual effects") {
+                    VFXChips(selection: $options.effects)
+                    ForEach(options.customVFX, id: \.self) { v in
+                        Label("\(v.name) — designed by J.A.R.V.I.S. (\(v.count) \(v.shape)s, \(v.direction))", systemImage: "sparkles")
+                            .font(ZMF.label(12)).foregroundStyle(ZMF.gold)
+                    }
+                    .onDelete { options.customVFX.remove(atOffsets: $0) }
+                }
                 Section("Sound") {
                     Picker("Dialogue", selection: $options.voice) { ForEach(DialogueVoice.allCases) { Text($0.rawValue).tag($0) } }
                     Picker("Ambience", selection: $ambienceChoice) {
@@ -122,10 +139,10 @@ struct FilmShotSheet: View {
                     }
                     ForEach(options.sfx) { cue in
                         HStack {
-                            Text(cue.effect.rawValue).foregroundStyle(.white)
+                            Text(cue.label).foregroundStyle(.white)
                             Spacer()
                             Text(String(format: "at %.1f s", cue.at)).font(ZMF.label(11)).foregroundStyle(ZMF.muted)
-                            Button { SFXAuditioner.shared.play(cue.effect) } label: { Image(systemName: "speaker.wave.2") }.buttonStyle(.borderless)
+                            Button { SFXAuditioner.shared.play(cue) } label: { Image(systemName: "speaker.wave.2") }.buttonStyle(.borderless)
                         }
                     }
                     .onDelete { options.sfx.remove(atOffsets: $0) }

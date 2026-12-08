@@ -23,11 +23,15 @@ enum ConsentGuard {
 
     /// Checks every cast actor in a production before export.
     static func blockers(for production: Production, use: Use) -> [String] {
-        production.characters.compactMap { ch in
+        var out: [String] = production.characters.compactMap { ch in
             guard let a = ch.actor else { return nil }
             let d = check(a, for: use)
             return d.allowed ? nil : "\(a.displayName) as \(ch.name): \(d.reason)"
         }
+        if use == .export && production.rightsStatus.isRestricted {
+            out.append("Rights: \(production.rightsStatus.rawValue). Record a licence in the Omniverse before exporting or publishing.")
+        }
+        return out
     }
 
     /// Revoking consent blocks future use and optionally deletes sensitive source material.

@@ -293,27 +293,6 @@ struct ProductionCalendarView: View {
     }
 }
 
-struct UniverseView: View {
-    @Query private var productions: [Production]
-    var body: some View {
-        let universes = Dictionary(grouping: productions.filter { !$0.universeName.isEmpty }, by: \.universeName)
-        List {
-            if universes.isEmpty { Text("Set a universe name on productions to connect shared worlds, characters and timelines.").foregroundStyle(ZMF.muted) }
-            ForEach(universes.keys.sorted(), id: \.self) { u in
-                Section(u) {
-                    ForEach(universes[u] ?? []) { p in
-                        VStack(alignment: .leading) {
-                            Text(p.title).foregroundStyle(.white)
-                            Text("World: \(p.worldName) · Characters: \(p.characters.map(\.name).joined(separator: ", "))").font(ZMF.label(11)).foregroundStyle(ZMF.muted)
-                        }
-                    }
-                }
-            }
-        }
-        .zmfScreen().navigationTitle("Cinematic Universe")
-    }
-}
-
 struct ChemistryView: View {
     @Query private var productions: [Production]
     var body: some View {

@@ -122,6 +122,7 @@ struct OnboardingView: View {
         s.onboardingComplete = true
         s.xp += 25
         if studios.isEmpty { context.insert(s) }
+        DemoCast.install(context: context)
         if installDemo { _ = DemoContent.installSynchronisedMotion(context: context) }
         try? context.save()
         Haptics.success()

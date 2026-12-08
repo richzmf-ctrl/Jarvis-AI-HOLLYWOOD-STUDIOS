@@ -54,7 +54,7 @@ enum CutAssembler {
                 }
             }
         }
-        let cast = p.characters.compactMap { ch in ch.actor.map { "\($0.displayName) as \(ch.name)" } }
+        let cast = p.characters.filter { $0.actor != nil }.map(CharacterBilling.creditLine)
         try await card(["Starring"] + Array(cast.prefix(6)), nil, 5)
         try await card(["Directed by J.A.R.V.I.S.", "Produced by ZMF Hollywood Studios"], "Made entirely on iPhone", 4)
         return a

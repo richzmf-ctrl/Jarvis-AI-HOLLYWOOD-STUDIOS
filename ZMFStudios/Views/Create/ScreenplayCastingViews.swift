@@ -7,7 +7,9 @@ struct ScreenplayView: View {
     @Environment(JarvisDirector.self) private var jarvis
     @Query private var studios: [Studio]
     @State private var performer = TableReadPerformer()
+    @State private var clonedRead = ClonedTableRead()
     @State private var exportURL: URL?
+    @State private var continuityReport: OmniContinuityReport?
 
     var body: some View {
         List {
@@ -18,11 +20,11 @@ struct ScreenplayView: View {
                     LabeledValue(label: "Estimated runtime", value: RuntimeEstimator.format(latest.estimatedMinutes * 60))
                     if !latest.note.isEmpty { DisclosureGroup("J.A.R.V.I.S. notes") { Text(latest.note).font(ZMF.label(11)).foregroundStyle(ZMF.muted) } }
                     HStack {
-                        Button(latest.approved ? "Approved ✓" : "Approve final screenplay") {
-                            latest.approved = true
-                            production.status = ProductionStatus.preProduction.rawValue
-                            studios.first?.xp += 50
-                            Haptics.success()
+                        Button(latest.approved ? "Approved ✓" : "Check canon & approve") {
+                            // Omniverse Continuity AI runs before every screenplay approval.
+                            let report = OmniContinuity.check(production, context)
+                            OmniContinuity.record(report, context)
+                            continuityReport = report
                         }
                         .disabled(latest.approved)
                         Spacer()
@@ -45,13 +47,26 @@ struct ScreenplayView: View {
                     Text(performer.currentLine).font(ZMF.label(12)).foregroundStyle(.white)
                     Button("Stop") { performer.stop() }
                 } else {
-                    Button("Start table read") {
+                    Button("Start table read (system voices)") {
                         let cast = Dictionary(production.characters.compactMap { c in c.actor.map { (c.name.uppercased(), $0) } }, uniquingKeysWith: { a, _ in a })
                         performer.perform(script: ScreenplayAssembler.fountain(for: production), cast: cast)
                         for c in production.characters { if let a = c.actor { CareerEngine.grant(to: a, activity: .tableRead, category: .conversation, approved: true, screenSeconds: 30, productionTitle: production.title, context: context, studio: nil) } }
                     }
                     .disabled(production.episodes.isEmpty)
                 }
+                if clonedRead.isRunning {
+                    Text(clonedRead.currentLine).font(ZMF.label(12)).foregroundStyle(.white)
+                    Text(clonedRead.status).font(ZMF.label(10)).foregroundStyle(ZMF.muted)
+                    Button("Stop cloned read") { clonedRead.stop() }
+                } else {
+                    Button("Table read in cloned voices (on-device)") {
+                        let cast = Dictionary(production.characters.compactMap { c in c.actor.map { (c.name.uppercased(), $0) } }, uniquingKeysWith: { a, _ in a })
+                        clonedRead.perform(script: ScreenplayAssembler.fountain(for: production), cast: cast, registry: jarvis.models)
+                    }
+                    .disabled(production.episodes.isEmpty || jarvis.models.voiceCloneModel == nil)
+                    if !clonedRead.status.isEmpty { Text(clonedRead.status).font(ZMF.label(10)).foregroundStyle(ZMF.muted) }
+                }
+                Text("Lines are spoken by CHARACTER, voiced by the cast actor. All voices are synthetic.").font(ZMF.label(10)).foregroundStyle(ZMF.muted)
             }
             ForEach(production.sortedEpisodes) { ep in
                 Section("\(ep.code) · \(ep.title) · \(RuntimeEstimator.format(ep.estimatedSeconds))") {
@@ -71,6 +86,18 @@ struct ScreenplayView: View {
                     ForEach(production.revisions.sorted { $0.createdAt > $1.createdAt }) { r in
                         LabeledValue(label: r.createdAt.formatted(date: .abbreviated, time: .shortened), value: "\(r.stage)\(r.approved ? " ✓" : "")")
                     }
+                }
+            }
+        }
+        .sheet(item: $continuityReport) { report in
+            NavigationStack {
+                ContinuityApprovalSheet(production: production, report: report) {
+                    guard let latest = production.latestScreenplay else { return }
+                    latest.approved = true
+                    production.status = ProductionStatus.preProduction.rawValue
+                    OmniContinuity.commitCanon(production, context)
+                    studios.first?.xp += 50
+                    Haptics.success()
                 }
             }
         }

@@ -87,6 +87,18 @@ final class Production {
     var releaseDate: Date?
     var createdAt: Date = Date()
 
+    // Omniverse registration (permanent codes; see OmniverseModels.swift)
+    var omniCode: String = ""
+    var universeCode: String = ""
+    var phaseNumber: Int = -1
+    var releaseOrder: Int = 0
+    var inUniverseYear: Int?
+    var canonRole: String = CanonRole.canon.rawValue
+    var parentProductionCode: String?
+    var registrationClass: String = ""
+    var rights: String = RightsStatus.original.rawValue
+    var isAutonomous: Bool = false
+
     @Relationship(deleteRule: .cascade, inverse: \StoryCharacter.production) var characters: [StoryCharacter] = []
     @Relationship(deleteRule: .cascade, inverse: \Episode.production) var episodes: [Episode] = []
     @Relationship(deleteRule: .cascade, inverse: \ScreenplayRevision.production) var revisions: [ScreenplayRevision] = []
@@ -107,6 +119,9 @@ final class Production {
     var sortedEpisodes: [Episode] { episodes.sorted { ($0.season, $0.number) < ($1.season, $1.number) } }
     var latestScreenplay: ScreenplayRevision? { revisions.max(by: { $0.createdAt < $1.createdAt }) }
     var allShots: [Shot] { sortedEpisodes.flatMap { $0.sortedScenes.flatMap { $0.sortedShots } } }
+    var canon: CanonRole { CanonRole(rawValue: canonRole) ?? .canon }
+    var rightsStatus: RightsStatus { RightsStatus(rawValue: rights) ?? .original }
+    var isRegistered: Bool { !omniCode.isEmpty && !universeCode.isEmpty }
 }
 
 @Model
@@ -121,6 +136,8 @@ final class StoryCharacter {
     var auditionNotes: String = ""
     var auditionTakeFile: String?
     var isPlaceholder: Bool = false
+    /// Permanent Omniverse character this role portrays (C-xxxx). The actor is separate and never implies kinship.
+    var omniCharacterCode: String?
     var production: Production?
     var actor: DigitalActor?
 
@@ -511,4 +528,20 @@ enum AudioLayer: String, CaseIterable, Identifiable, Codable {
     case dialogue = "Dialogue", voiceOver = "Voice-Over", ambience = "Ambience", foley = "Foley"
     case sfx = "Sound Effects", music = "Music", crowd = "Crowd"
     var id: String { rawValue }
+}
+
+/// The billing rule: inside a production (scripts, shots, subtitles, table reads, prompts, stream pages) a performer is
+/// always called by their CHARACTER's name. The actor's name appears only in casting and in credits.
+enum CharacterBilling {
+    /// Name used on screen and in every production document.
+    static func screenName(_ c: StoryCharacter) -> String { c.name.capitalized }
+    /// Credits / casting only.
+    static func playedBy(_ c: StoryCharacter) -> String {
+        guard let a = c.actor else { return "Uncast" }
+        return "played by \(a.displayName)"
+    }
+    static func creditLine(_ c: StoryCharacter) -> String {
+        guard let a = c.actor else { return screenName(c) }
+        return "\(screenName(c)) — \(a.displayName)"
+    }
 }

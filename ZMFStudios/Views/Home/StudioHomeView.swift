@@ -108,7 +108,8 @@ struct StudioHomeView: View {
                 dept("Audio Studio", "waveform.circle", AudioStudioView())
                 dept("Awards & Festivals", "trophy", AwardsView())
                 dept("Production Calendar", "calendar", ProductionCalendarView())
-                dept("Cinematic Universe", "circle.hexagongrid", UniverseView())
+                dept("Infinite Omniverse", "circle.hexagongrid", OmniverseHubView())
+                dept("Autonomous Studio", "wand.and.stars", AutonomousStudioView())
                 dept("Chemistry Engine", "person.2.wave.2", ChemistryView())
                 dept("Settings & Privacy", "gearshape", SettingsView())
             }

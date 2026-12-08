@@ -181,7 +181,12 @@ struct ShotDetailView: View {
         }
         Task {
             let prompt = PromptBuilder.storyboard(shot: shot, scene: shot.scene, actorsByName: byName)
-            let (img, msg) = await jarvis.generateImage(prompt: prompt, seed: UInt32(truncatingIfNeeded: shot.seed), context: context)
+            // Consistency: a single-character shot starts from that actor's approved headshot (identity anchor).
+            let cast = shot.actorNames.compactMap { byName[$0.uppercased()] }
+            let anchor = cast.count == 1 ? MediaStore.image(cast[0].headshotFile) : nil
+            let canImg2Img = jarvis.models.diffusionModel?.operations.contains("image-to-image") ?? false
+            let (img, msg) = await jarvis.generateImage(prompt: prompt, reference: canImg2Img ? anchor : nil, strength: 0.72,
+                                                        seed: UInt32(truncatingIfNeeded: shot.seed), context: context)
             if let img, let f = MediaStore.saveJPEG(img) {
                 shot.storyboardFile = f
                 shot.modelVersion = jarvis.models.diffusionModel?.displayName ?? ""

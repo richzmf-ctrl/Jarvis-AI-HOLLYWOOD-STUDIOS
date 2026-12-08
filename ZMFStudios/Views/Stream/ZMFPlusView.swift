@@ -136,8 +136,8 @@ struct StreamDetailView: View {
                             ForEach(production.characters.filter { $0.actor != nil }) { c in
                                 VStack {
                                     StoredImage(file: c.actor?.headshotFile).frame(width: 70, height: 70).clipShape(Circle())
-                                    Text(c.actor?.displayName ?? "").font(ZMF.label(11)).foregroundStyle(.white)
-                                    Text(c.name.capitalized).font(ZMF.label(10)).foregroundStyle(ZMF.muted)
+                                    Text(CharacterBilling.screenName(c)).font(ZMF.label(11)).foregroundStyle(.white)
+                                    Text(CharacterBilling.playedBy(c)).font(ZMF.label(9)).foregroundStyle(ZMF.muted)
                                 }
                                 .frame(width: 90)
                             }

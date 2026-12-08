@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 struct VoiceLabView: View {
     @Bindable var actor: DigitalActor
     @Environment(\.modelContext) private var context
+    @Environment(JarvisDirector.self) private var jarvis
+    @State private var cloning = false
+    @State private var personalVoices: [AVSpeechSynthesisVoice] = []
     @State private var recorder = VoiceRecorder()
     @State private var category: VoiceCategory = .neutral
     @State private var importing = false
@@ -17,6 +20,7 @@ struct VoiceLabView: View {
     @State private var newPron = ""
 
     var humanSamples: [VoiceSample] { actor.voiceSamples.filter { !$0.isSynthetic }.sorted { $0.createdAt > $1.createdAt } }
+    var syntheticSamples: [VoiceSample] { actor.voiceSamples.filter(\.isSynthetic).sorted { $0.createdAt > $1.createdAt } }
 
     var body: some View {
         List {
@@ -73,7 +77,37 @@ struct VoiceLabView: View {
                 }
                 .onDelete { idx in idx.map { humanSamples[$0] }.forEach { MediaStore.delete($0.fileName); context.delete($0) } }
             }
-            Section("Performance voice (offline synthesis)") {
+            Section("Voice used in productions") {
+                Picker("Voice", selection: Binding(get: { actor.voice }, set: { actor.voiceMode = $0.rawValue })) {
+                    ForEach(VoiceMode.allCases) { Text($0.rawValue).tag($0) }
+                }
+                Text("Table reads and temp dialogue use this voice. Every voice ZMF generates is synthetic and labelled; recorded human samples are never replaced by synthetic audio.")
+                    .font(ZMF.label(11)).foregroundStyle(ZMF.muted)
+            }
+            Section("Cloned voice — free, offline (Pocket TTS on sherpa-onnx)") {
+                let ref = VoiceReference.best(for: actor)
+                LabeledValue(label: "Engine", value: jarvis.models.voiceCloneModel == nil ? "Not in this build" : "Built-in · runs on this iPhone")
+                LabeledValue(label: "Reference", value: ref?.label ?? "None — record a 5–15 s sample above")
+                TextField("Line to perform", text: $testLine)
+                Button {
+                    cloneTestLine()
+                } label: {
+                    Label(cloning ? "Rendering on-device…" : "Perform line in cloned voice", systemImage: "waveform.badge.plus")
+                }
+                .disabled(cloning || !voiceDecision.allowed || ref == nil || jarvis.models.voiceCloneModel == nil)
+                Text("Zero-shot cloning reproduces timbre and accent from the reference; it is an approximation, English only, and quality depends on the sample. Consent for voice synthesis is enforced.")
+                    .font(ZMF.label(11)).foregroundStyle(ZMF.muted)
+                ForEach(syntheticSamples) { s in
+                    HStack {
+                        StatusPill(text: "SYNTHETIC", color: ZMF.warning)
+                        Text(s.transcript).lineLimit(1).font(ZMF.label(12)).foregroundStyle(.white)
+                        Spacer()
+                        Button { play(s.fileName) } label: { Image(systemName: "play.circle") }.foregroundStyle(ZMF.gold).buttonStyle(.plain)
+                    }
+                }
+                .onDelete { idx in idx.map { syntheticSamples[$0] }.forEach { MediaStore.delete($0.fileName); context.delete($0) } }
+            }
+            Section("System voice (offline synthesis)") {
                 Picker("System voice", selection: Binding(get: { actor.systemVoiceIdentifier ?? "" }, set: { actor.systemVoiceIdentifier = $0.isEmpty ? nil : $0 })) {
                     Text("Default").tag("")
                     ForEach(TableReadPerformer.voices(), id: \.identifier) { v in
@@ -82,10 +116,28 @@ struct VoiceLabView: View {
                 }
                 HStack { Text("Rate"); Slider(value: $actor.speechRate, in: 0.3...0.65) }
                 HStack { Text("Pitch"); Slider(value: $actor.speechPitch, in: 0.7...1.4) }
-                TextField("Pronunciation test line", text: $testLine)
-                Button("Speak test line") { performer.perform(script: "\n\nACTOR\n\(testLine)\n", cast: ["ACTOR": actor]) }
+                Button("Speak test line (system voice)") { performer.perform(script: "\n\nACTOR\n\(testLine)\n", cast: ["ACTOR": actor]) }
                     .disabled(!voiceDecision.allowed)
-                Text("System voices are synthetic and generic; they are not a clone of the actor. Reference-conditioned voice cloning is not available in V0.1.0.").font(ZMF.label(11)).foregroundStyle(ZMF.muted)
+            }
+            Section("Apple Personal Voice — your own voice") {
+                Text("Personal Voice is created by you in iOS Settings › Accessibility › Personal Voice and stays on this iPhone. Use it only for actors you voice yourself.")
+                    .font(ZMF.label(11)).foregroundStyle(ZMF.muted)
+                Button("Find my Personal Voice") {
+                    AVSpeechSynthesizer.requestPersonalVoiceAuthorization { status in
+                        let list = status == .authorized ? AVSpeechSynthesisVoice.speechVoices().filter { $0.voiceTraits.contains(.isPersonalVoice) } : []
+                        Task { @MainActor in
+                            personalVoices = list
+                            self.status = status == .authorized ? (list.isEmpty ? "No Personal Voice found on this iPhone." : "Personal Voice available.") : "Personal Voice access not granted."
+                        }
+                    }
+                }
+                ForEach(personalVoices, id: \.identifier) { v in
+                    Button("Use \(v.name) for \(actor.displayName)") {
+                        actor.systemVoiceIdentifier = v.identifier
+                        actor.voiceMode = VoiceMode.personal.rawValue
+                    }
+                    .disabled(actor.isDemoActor)
+                }
             }
             Section("Pronunciation dictionary") {
                 ForEach(actor.pronunciationDictionary.keys.sorted(), id: \.self) { k in LabeledValue(label: k, value: actor.pronunciationDictionary[k] ?? "") }
@@ -102,6 +154,27 @@ struct VoiceLabView: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio]) { r in
             guard case .success(let url) = r, let rel = try? MediaStore.importFile(from: url, into: MediaStore.audio) else { return }
             addSample(rel)
+        }
+    }
+
+    private func cloneTestLine() {
+        cloning = true
+        let line = testLine
+        Task {
+            defer { cloning = false }
+            do {
+                let r = try await VoiceDirector.render(line, actor: actor, registry: jarvis.models)
+                let s = VoiceSample(category: .dramatic, fileName: MediaStore.relative(r.url))
+                s.isSynthetic = true
+                s.duration = r.duration
+                s.transcript = line
+                s.actor = actor
+                context.insert(s)
+                try? context.save()
+                status = String(format: "Synthetic line rendered in %.1f s (%.1f s of audio)%@.", r.seconds, r.duration,
+                                r.trimmedRunaway ? " — trimmed a runaway ending" : "")
+                play(s.fileName)
+            } catch { status = error.localizedDescription }
         }
     }
 

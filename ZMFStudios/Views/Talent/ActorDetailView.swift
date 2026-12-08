@@ -256,7 +256,8 @@ struct ActorDetailView: View {
         generating = true
         Task {
             let ref = actor.mode == .original ? nil : MediaStore.image(actor.references.first(where: { $0.approved || $0.referenceKind == .drawing })?.fileName)
-            let (img, msg) = await jarvis.generateImage(prompt: PromptBuilder.headshot(for: actor), reference: ref, strength: actor.mode == .drawing ? 0.75 : 0.45, context: context)
+            let (img, msg) = await jarvis.generateImage(prompt: PromptBuilder.headshot(for: actor), reference: ref, strength: actor.mode == .drawing ? 0.75 : 0.45,
+                                                        seed: UInt32(truncatingIfNeeded: actor.visualSeed + candidates.count), context: context)
             if let img { candidates.append(img) }
             genMessage = msg
             generating = false

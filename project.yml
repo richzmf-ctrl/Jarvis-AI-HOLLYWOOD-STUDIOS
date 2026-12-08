@@ -18,6 +18,9 @@ packages:
   ZIPFoundation:
     url: https://github.com/weichsel/ZIPFoundation
     exactVersion: 0.9.21
+  SherpaOnnx:
+    url: https://github.com/k2-fsa/sherpa-onnx
+    exactVersion: 2.0.3
 targets:
   ZMFStudios:
     type: application
@@ -27,6 +30,8 @@ targets:
     dependencies:
       - package: StableDiffusion
       - package: ZIPFoundation
+      - package: SherpaOnnx
+        product: sherpa-onnx
     entitlements:
       path: ZMFStudios/Resources/ZMFStudios.entitlements
       properties:
@@ -53,6 +58,8 @@ targets:
         NSPhotoLibraryAddUsageDescription: ZMF Studios can save your exported productions to Photos.
         NSSpeechRecognitionUsageDescription: Voice samples are transcribed on-device only (requiresOnDeviceRecognition).
         ITSAppUsesNonExemptEncryption: false
+        UIBackgroundModes: [processing]
+        BGTaskSchedulerPermittedIdentifiers: [com.zmfhollywood.studios.autonomous]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zmfhollywood.studios

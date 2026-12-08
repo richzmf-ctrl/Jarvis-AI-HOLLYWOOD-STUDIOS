@@ -66,15 +66,30 @@ final class ModelRegistry {
 
     init() { load() }
 
+    /// Models shipped inside the IPA (copied into ZMFStudios.app/BundledModels by the GitHub Actions build).
+    static var bundleRoot: URL { Bundle.main.bundleURL.appendingPathComponent("BundledModels", isDirectory: true) }
+    static let bundlePrefix = "bundle:"
+
     func load() {
-        if let data = try? Data(contentsOf: fileURL), let list = try? JSONDecoder().decode([ModelManifest].self, from: data) {
-            manifests = list
+        var list: [ModelManifest] = []
+        if let data = try? Data(contentsOf: fileURL), let saved = try? JSONDecoder().decode([ModelManifest].self, from: data) {
+            list = saved
         }
         // Drop manifests whose folders were deleted.
-        manifests.removeAll { m in
-            guard let f = m.folderName else { return false }
+        list.removeAll { m in
+            guard let f = m.folderName, !f.hasPrefix(Self.bundlePrefix) else { return false }
             return !FileManager.default.fileExists(atPath: MediaStore.models.appendingPathComponent(f).path)
         }
+        // Refresh built-in entries from what is actually inside the app bundle, keeping benchmark results.
+        for var b in BundledModels.discover() {
+            if let old = list.first(where: { $0.id == b.id }) {
+                b.benchmarkSeconds = old.benchmarkSeconds; b.benchmarkNote = old.benchmarkNote; b.verifiedDevice = old.verifiedDevice
+            }
+            list.removeAll { $0.id == b.id }
+            list.insert(b, at: 0)
+        }
+        list.removeAll { $0.builtIn && !BundledModels.exists($0) }
+        manifests = list
     }
 
     func save() {
@@ -90,13 +105,21 @@ final class ModelRegistry {
     }
 
     func remove(_ m: ModelManifest) {
+        guard !m.builtIn else { return } // Built-in models live inside the signed app bundle.
         if let f = m.folderName { try? FileManager.default.removeItem(at: MediaStore.models.appendingPathComponent(f)) }
         manifests.removeAll { $0.id == m.id }
         save()
     }
 
     var diffusionModel: ModelManifest? { manifests.first { $0.category == .textToImage } }
-    func folder(for m: ModelManifest) -> URL? { m.folderName.map { MediaStore.models.appendingPathComponent($0) } }
+    var voiceCloneModel: ModelManifest? { manifests.first { $0.category == .voiceCloning } }
+    func folder(for m: ModelManifest) -> URL? {
+        guard let f = m.folderName else { return nil }
+        if f.hasPrefix(Self.bundlePrefix) {
+            return Self.bundleRoot.appendingPathComponent(String(f.dropFirst(Self.bundlePrefix.count)), isDirectory: true)
+        }
+        return MediaStore.models.appendingPathComponent(f)
+    }
 
     /// Imports a compiled Core ML Stable Diffusion folder chosen in Files. No code is executed — only Core ML weights are loaded.
     func importDiffusionFolder(_ source: URL) throws -> ModelManifest {
@@ -120,6 +143,11 @@ final class ModelRegistry {
         return m
     }
 
+    private var voiceCloneStatus: CapabilityStatus {
+        guard let v = voiceCloneModel else { return .needsModel }
+        return v.benchmarkSeconds != nil ? .verified : .available
+    }
+
     /// The truthful capability report shown throughout the app.
     func capabilityReport() -> [CapabilityEntry] {
         let llm = AppleOnDeviceEngine.availability()
@@ -131,7 +159,7 @@ final class ModelRegistry {
                   explanation: llm.available ? "Writes outlines, screenplays and analysis on-device. ~4k-token context, so books are processed hierarchically." : llm.reason,
                   alternative: "Structured Draft Engine (rule-based, clearly labelled — not AI) builds scene skeletons from your source text."),
             .init(category: .textToImage, status: sdStatus, engine: sd?.displayName ?? "Core ML Stable Diffusion",
-                  explanation: sd == nil ? "Import a compiled Core ML Stable Diffusion model (e.g. a 6-bit palettized SD 1.5/2.1 'split-einsum' build) from Files." : "Generates 512px live-action stills, headshots, posters and storyboards on the Neural Engine.",
+                  explanation: sd == nil ? "This build has no bundled image model. Import a compiled Core ML Stable Diffusion model (e.g. a 6-bit palettized SD 1.5/2.1 'split-einsum' build) from Files." : "Generates 512px live-action stills, headshots, posters and storyboards on the Neural Engine.",
                   alternative: "Import photographs or capture with the camera."),
             .init(category: .referenceImage, status: img2img ? .available : (sd == nil ? .needsModel : .unavailable), engine: "Core ML SD image-to-image",
                   explanation: img2img ? "Uses an approved reference photo as the starting image (strength-controlled). This is reference conditioning, not exact identity replication." : "Needs a model folder that includes VAEEncoder.mlmodelc.",
@@ -156,9 +184,11 @@ final class ModelRegistry {
             .init(category: .speechSynthesis, status: .available, engine: "iOS on-device voices (AVSpeechSynthesizer)",
                   explanation: "Offline table reads and temp dialogue. Install Enhanced/Premium voices in iOS Settings › Accessibility › Spoken Content.",
                   alternative: "Record the actor."),
-            .init(category: .voiceCloning, status: .notSupported, engine: "—",
-                  explanation: "Reference-conditioned voice synthesis (e.g. via sherpa-onnx) is planned; V0.1.0 stores authorised samples and profiles but does not clone voices.",
-                  alternative: "Use recorded samples and system voices."),
+            .init(category: .voiceCloning, status: voiceCloneStatus, engine: voiceCloneModel?.displayName ?? "Pocket TTS (sherpa-onnx)",
+                  explanation: voiceCloneModel == nil
+                    ? "The voice-cloning model is not inside this build. GitHub Actions bundles it; a build without it cannot clone voices."
+                    : "Zero-shot, reference-conditioned English speech from an actor's authorised voice sample (5–15 s). Runs on the CPU, fully offline, free. Every output is labelled synthetic and is never used as a human reference. Consent for voice synthesis is required.",
+                  alternative: "Apple Personal Voice (your own voice, created in iOS Settings) or system voices."),
             .init(category: .speechRecognition, status: .available, engine: "Apple Speech (on-device only)",
                   explanation: "Transcribes voice samples with requiresOnDeviceRecognition = true. Fails rather than falls back to the server.",
                   alternative: "Type the transcript."),

@@ -79,6 +79,14 @@ final class DigitalActor {
     var stuntProfileNotes: String = ""
     var available: Bool = true
     var createdAt: Date = Date()
+    /// Fixed seed reused for every headshot, still and cloned line so the actor stays consistent across productions.
+    var visualSeed: Int = Int.random(in: 1...999_999)
+    /// One of the ten built-in fictional demo actors (no real person).
+    var isDemoActor: Bool = false
+    /// Name of a bundled fictional reference voice (DemoVoices/<name>.wav) for demo actors.
+    var demoVoiceResource: String?
+    /// How the actor speaks in table reads and temp dialogue.
+    var voiceMode: String = VoiceMode.system.rawValue
 
     @Relationship(deleteRule: .cascade, inverse: \ConsentRecord.actor) var consent: ConsentRecord?
     @Relationship(deleteRule: .cascade, inverse: \ActorReference.actor) var references: [ActorReference] = []
@@ -108,6 +116,14 @@ final class DigitalActor {
     var mode: ActorCreationMode { ActorCreationMode(rawValue: creationMode) ?? .original }
     func skillLevel(_ id: String) -> Int { CareerMath.skillLevel(forXP: skillXP[id] ?? 0) }
     var playingAgeText: String { "\(playingAgeLow)–\(playingAgeHigh)" }
+    var voice: VoiceMode { VoiceMode(rawValue: voiceMode) ?? .system }
+}
+
+enum VoiceMode: String, CaseIterable, Identifiable, Codable {
+    case system = "System voice"
+    case cloned = "Cloned voice (on-device)"
+    case personal = "Apple Personal Voice"
+    var id: String { rawValue }
 }
 
 enum ActorCreationMode: String, CaseIterable, Identifiable, Codable {

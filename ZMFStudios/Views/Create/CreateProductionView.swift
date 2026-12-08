@@ -140,9 +140,15 @@ struct CreateProductionView: View {
         case .trailer: p.trailerSeconds = trailerSeconds; p.targetMinutes = max(1, trailerSeconds / 60)
         }
         context.insert(p)
-        if let book { p.sourceBook = book; book.rightsConfirmed = rightsConfirmed }
+        if let book {
+            p.sourceBook = book; book.rightsConfirmed = rightsConfirmed
+            if !rightsConfirmed { p.rights = RightsStatus.userSource.rawValue }
+        }
+        // Master canon law: every production is registered in the Omniverse immediately.
+        OmniverseSeeder.ensureFounded(context)
+        let plan = UniverseRegistrar.register(p, context)
         try? context.save()
-        jarvis.say("Greenlit \(p.title). Next: generate the screenplay.")
+        jarvis.say("Greenlit \(p.title) as \(p.omniCode) — \(plan.registrationClass.rawValue) (\(p.universeCode)). Next: generate the screenplay.")
         Haptics.success()
         created = p
         title = ""; prompt = ""; logline = ""; book = nil; rightsConfirmed = false

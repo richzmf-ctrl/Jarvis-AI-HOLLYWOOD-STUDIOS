@@ -16,6 +16,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 env:
   SCHEME: ZMFStudios
   PROJECT: ZMFStudios.xcodeproj
@@ -60,13 +63,26 @@ jobs:
             2>&1 | tee build.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)|\*\* " || true
           test -d build/Build/Products/Release-iphoneos/ZMFStudios.app
 
-      - name: Package IPA
+      - name: Cache bundled AI models
+        uses: actions/cache@v4
+        with:
+          path: models
+          key: models-${{ hashFiles('scripts/fetch_models.sh') }}
+
+      - name: Download free local AI models (on the runner, never in the app)
+        run: scripts/fetch_models.sh models
+
+      - name: Package IPA (with bundled models)
         run: |
           rm -rf Payload && mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/ZMFStudios.app Payload/
+          mkdir -p Payload/ZMFStudios.app/BundledModels
+          cp -R models/PocketTTS models/StableDiffusion models/bundle-info.json Payload/ZMFStudios.app/BundledModels/
+          cat Payload/ZMFStudios.app/BundledModels/bundle-info.json
+          du -sh Payload/ZMFStudios.app/BundledModels/*
           VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Payload/ZMFStudios.app/Info.plist)
           NAME="ZMFStudios-${VERSION}-${GITHUB_RUN_NUMBER}-unsigned.ipa"
-          zip -qry "$NAME" Payload
+          zip -qry -1 "$NAME" Payload
           echo "IPA_NAME=$NAME" >> "$GITHUB_ENV"
           ls -la "$NAME"
           unzip -l "$NAME" | tail -1
@@ -97,6 +113,7 @@ jobs:
           files: ${{ env.IPA_NAME }}
           body: |
             Unsigned IPA for ZMF Hollywood Studios V0.1.0 — The Rise of Hollywood.
+            Bundled on-device AI: Core ML Stable Diffusion (images) and Pocket TTS via sherpa-onnx (voice cloning). See docs/MODELS_AND_LICENSES.md.
             Sign and install it with your own signing service (e.g. Signulous) or Apple Developer account.
             See docs/INSTALL.md.
 

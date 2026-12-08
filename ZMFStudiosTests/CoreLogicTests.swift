@@ -43,9 +43,9 @@ final class CareerTests: XCTestCase {
 final class PersistenceTests: XCTestCase {
     func testActorPersistsAcrossContainerRestart() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("zmf-\(UUID().uuidString).store")
-        let schema = Schema(versionedSchema: SchemaV1.self)
+        let schema = ZMFSchema.schema
         do {
-            let c = try ModelContainer(for: schema, migrationPlan: ZMFMigrationPlan.self, configurations: [ModelConfiguration(schema: schema, url: url)])
+            let c = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)])
             let a = DigitalActor(fullName: "Test Actor")
             a.skillXP = ["drama": 120]
             c.mainContext.insert(a)
@@ -54,7 +54,7 @@ final class PersistenceTests: XCTestCase {
             c.mainContext.insert(v)
             try c.mainContext.save()
         }
-        let c2 = try ModelContainer(for: schema, migrationPlan: ZMFMigrationPlan.self, configurations: [ModelConfiguration(schema: schema, url: url)])
+        let c2 = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: url)])
         let actors = try c2.mainContext.fetch(FetchDescriptor<DigitalActor>())
         XCTAssertEqual(actors.count, 1)
         XCTAssertEqual(actors.first?.fullName, "Test Actor")

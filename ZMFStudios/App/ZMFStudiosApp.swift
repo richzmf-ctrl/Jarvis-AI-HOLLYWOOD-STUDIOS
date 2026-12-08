@@ -8,6 +8,7 @@ struct ZMFStudiosApp: App {
 
     init() {
         container = PersistenceController.makeContainer()
+        AutonomousStudio.registerBackgroundTask()
         UITabBar.appearance().unselectedItemTintColor = UIColor.white.withAlphaComponent(0.45)
     }
 
@@ -17,7 +18,11 @@ struct ZMFStudiosApp: App {
                 .environment(jarvis)
                 .preferredColorScheme(.dark)
                 .tint(ZMF.gold)
-                .task { await jarvis.bootstrap(container: container) }
+                .task {
+                    await jarvis.bootstrap(container: container)
+                    OmniverseSeeder.ensureFounded(container.mainContext)
+                    AutonomousStudio.shared.attach(container: container, jarvis: jarvis)
+                }
         }
         .modelContainer(container)
     }

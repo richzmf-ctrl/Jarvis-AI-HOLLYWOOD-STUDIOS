@@ -61,6 +61,7 @@ struct ProductionDetailView: View {
                 step(6, "Edit, grade & mix", done: production.finalCutFile != nil) { EditorView(production: production) }
                 step(7, "Trailer, poster & release", done: production.productionStatus == .released) { ReleaseView(production: production) }
             }
+            OmniRegistrationSection(production: production)
             Section("Runtime") {
                 let r = ScreenplayAssembler.runtimeSummary(production)
                 LabeledValue(label: "Estimated from screenplay", value: RuntimeEstimator.format(r.actual))

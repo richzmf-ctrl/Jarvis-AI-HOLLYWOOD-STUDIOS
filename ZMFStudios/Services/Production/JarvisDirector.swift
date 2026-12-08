@@ -134,6 +134,26 @@ final class JarvisDirector {
         }
     }
 
+    /// Generates each actor's canonical headshot from its fixed seed + prompt DNA (deterministic → consistent identity).
+    func generateHeadshots(for actors: [DigitalActor], context: ModelContext) async -> String {
+        var made = 0
+        for a in actors {
+            guard ConsentGuard.check(a, for: .likeness).allowed else { continue }
+            let (img, msg) = await generateImage(prompt: PromptBuilder.headshot(for: a), seed: UInt32(truncatingIfNeeded: a.visualSeed), context: context)
+            guard let img, let f = MediaStore.saveJPEG(img) else { return "Stopped after \(made): \(msg)" }
+            let r = ActorReference(kind: .candidate, fileName: f)
+            r.approved = true
+            r.note = "Canonical headshot · generated on-device · seed \(a.visualSeed)"
+            r.faceDetected = img.cgImage.map { QualityAnalyzer.faceObservation($0) != nil } ?? false
+            r.actor = a
+            context.insert(r)
+            a.headshotFile = f
+            made += 1
+            try? context.save()
+        }
+        return "Generated \(made) headshot(s) locally. Same seed + DNA always reproduces the same actor."
+    }
+
     nonisolated static func squareCrop(_ img: CGImage, side: Int) -> CGImage? {
         let s = min(img.width, img.height)
         guard let cropped = img.cropping(to: CGRect(x: (img.width - s) / 2, y: (img.height - s) / 2, width: s, height: s)) else { return nil }

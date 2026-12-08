@@ -26,9 +26,28 @@ enum BookAnalyzer {
             if tag == .placeName { places[token, default: 0] += 1 }
             return true
         }
+        if people.isEmpty && places.isEmpty { people = properNounFallback(text) }
         let quotes = TextUtils.matches("[\"“]([^\"”]{12,220})[\"”]", in: text).map { $0[1] }
         let event = TextUtils.extractiveSummary(text, maxSentences: 1)
         return ChapterFacts(people: people, places: places, quotes: Array(quotes.prefix(6)), keyEvent: event)
+    }
+
+    /// Used when the NaturalLanguage name tagger has no model (e.g. some simulators): repeated capitalised
+    /// words that are not sentence-initial and not common words are treated as character names.
+    static func properNounFallback(_ text: String) -> [String: Int] {
+        var counts: [String: Int] = [:]
+        for sentence in TextUtils.sentences(text) {
+            let words = sentence.split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init)
+            for (i, w) in words.enumerated() where i > 0 {
+                guard let first = w.first, first.isUppercase, w.count > 2, w != w.uppercased() else { continue }
+                if TextUtils.stopwords.contains(w.lowercased()) { continue }
+                counts[w, default: 0] += 1
+            }
+            if let w = words.first, w.count > 2, w.first?.isUppercase == true, !TextUtils.stopwords.contains(w.lowercased()), counts[w] != nil {
+                counts[w, default: 0] += 1
+            }
+        }
+        return counts.filter { $0.value >= 2 }
     }
 
     static let themeLexicon: [String: [String]] = [

@@ -1,0 +1,69 @@
+{
+  "appUpdates" : {
+    "releases" : "https:\/\/github.com\/richzmf-ctrl\/Jarvis-AI-HOLLYWOOD-STUDIOS\/releases"
+  },
+  "packs" : [
+    {
+      "author" : "ZMF Hollywood Studios",
+      "files" : [
+        {
+          "bytes" : 4082,
+          "path" : "volcano-eruption.json",
+          "role" : "worldTemplate",
+          "sha256" : "b72a23577249b0fa12dfa5e5ce071628533c4cf5f5904d54baa60db26e5c8651",
+          "url" : "https:\/\/raw.githubusercontent.com\/richzmf-ctrl\/Jarvis-AI-HOLLYWOOD-STUDIOS\/claude\/jarvis-hollywood-studios-ri5pdo\/packs\/zmf-world-templates-core\/volcano-eruption.json"
+        },
+        {
+          "bytes" : 3314,
+          "path" : "haunted-castle-night.json",
+          "role" : "worldTemplate",
+          "sha256" : "9aee192f4f76da0180cded7cf3e73b376828adffaa0f2b1edaa2c6baff34cc9b",
+          "url" : "https:\/\/raw.githubusercontent.com\/richzmf-ctrl\/Jarvis-AI-HOLLYWOOD-STUDIOS\/claude\/jarvis-hollywood-studios-ri5pdo\/packs\/zmf-world-templates-core\/haunted-castle-night.json"
+        },
+        {
+          "bytes" : 4054,
+          "path" : "space-port.json",
+          "role" : "worldTemplate",
+          "sha256" : "f3d60adc22758a8b5df7d41e38da1dd9469965ac8ff9f092e7696f86abb763cc",
+          "url" : "https:\/\/raw.githubusercontent.com\/richzmf-ctrl\/Jarvis-AI-HOLLYWOOD-STUDIOS\/claude\/jarvis-hollywood-studios-ri5pdo\/packs\/zmf-world-templates-core\/space-port.json"
+        },
+        {
+          "bytes" : 3891,
+          "path" : "winter-village.json",
+          "role" : "worldTemplate",
+          "sha256" : "68e1671684ea6980e1e60ee78c894de168b31fa2aada48b4c0d94c3d03cbb7b9",
+          "url" : "https:\/\/raw.githubusercontent.com\/richzmf-ctrl\/Jarvis-AI-HOLLYWOOD-STUDIOS\/claude\/jarvis-hollywood-studios-ri5pdo\/packs\/zmf-world-templates-core\/winter-village.json"
+        },
+        {
+          "bytes" : 4735,
+          "path" : "beach-celebration.json",
+          "role" : "worldTemplate",
+          "sha256" : "39b64d4e24f4da023ae45df10b682a73b94c781e4af83710021e79248bbc2e24",
+          "url" : "https:\/\/raw.githubusercontent.com\/richzmf-ctrl\/Jarvis-AI-HOLLYWOOD-STUDIOS\/claude\/jarvis-hollywood-studios-ri5pdo\/packs\/zmf-world-templates-core\/beach-celebration.json"
+        },
+        {
+          "bytes" : 4088,
+          "path" : "rooftop-duel.json",
+          "role" : "worldTemplate",
+          "sha256" : "02f1a064539a38d9a65cffbaef20fb252036e0f9807604110fce4d282dc2956f",
+          "url" : "https:\/\/raw.githubusercontent.com\/richzmf-ctrl\/Jarvis-AI-HOLLYWOOD-STUDIOS\/claude\/jarvis-hollywood-studios-ri5pdo\/packs\/zmf-world-templates-core\/rooftop-duel.json"
+        }
+      ],
+      "id" : "zmf-world-templates-core",
+      "license" : "ZMF Hollywood Studios",
+      "minAppVersion" : "0.2.0",
+      "provides" : [
+        "world.template.volcano-eruption",
+        "world.template.haunted-castle-night",
+        "world.template.space-port",
+        "world.template.winter-village",
+        "world.template.beach-celebration",
+        "world.template.rooftop-duel"
+      ],
+      "summary" : "Six ready-made 3D worlds with cast, action, VFX and camera coverage.",
+      "title" : "World Templates · Core",
+      "version" : "1.0.0"
+    }
+  ],
+  "schema" : 1
+}

@@ -1,0 +1,162 @@
+
+=== 0. Environment ===
+network interfaces:
+lo 
+DNS: unavailable (offline)
+ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers
+
+=== 1. Create and reopen a production project ===
+Studio database ready at /src/test-output/studio/jarvis.sqlite (schema v1)
+Created production prj_5889e59971a44ac7: Synchronised Motion: Under the Mistletoe
+Parent (original TV adaptation, unchanged): prj_6c0e199f470c453f: Synchronised Motion
+Canon check: PASS (12 locked elements, 12 not yet verified against an imported original source)
+prj_6c0e199f470c453f  Synchronised Motion  [tvSeries]
+prj_5889e59971a44ac7  Synchronised Motion: Under the Mistletoe  [holidayFeature]  derived from prj_6c0e199f470c453f
+reopened in a new process → project id prj_5889e59971a44ac7
+
+=== 2. Import and analyse source material (EPUB book + DOCX script) ===
+Imported sample.epub as immutable source src_25881e72c3874c9a (sha256 fa0dc200391e…)
+Kind: prose, words: 349, chapters: 3
+  Act One — Setup: Chapter One → 24 min
+  Act Two A — Rising Action: (new material) → 24 min
+  Act Two B — Complications: Chapter Two → 24 min
+  Act Three — Climax & Resolution: Chapter Three → 24 min
+Summary: Beau hit the water before the sun was up. Oliver Fowler, the team captain, was waiting on the deck with two cups of coffee and a grin. "You leave early," Oliver said.
+Canon verified against this source: 3/12
+Imported sample.docx as immutable source src_d8660e7554774073 (sha256 b3522e75318c…)
+Kind: screenplay, words: 16, scenes: 1, chapters: 0
+
+=== 3. Local AI request (JARVIS command routing, on-device rules engine) ===
+JARVIS [rules] → intent: adaptSource(mode: JarvisCore.AdaptationMode.christmasHoliday, sourceHint: nil)
+All required capabilities are installed (canon.check@1.0.0, script.adaptPlan@1.0.0, script.parse@1.0.0). Built a christmas holiday adaptation plan with 4 acts (document doc_8e8c5608f77d4b70):
+• Act One — Setup: 24.25 min ← Chapter One
+• Act Two A — Rising Action: 24.25 min ← new material
+• Act Two B — Complications: 24.25 min ← Chapter Two
+• Act Three — Climax & Resolution: 24.25 min ← Chapter Three
+Scene-by-scene drafting needs a local language model (none installed), so I stopped at the plan.
+JARVIS [rules] → intent: addCoStar(character: "Oliver", target: JarvisCore.ProductionIntent.TakeReference.lastRecorded)
+To do that I need: vision.segmentation, actor.render, composite.layer, composite.matchLighting.
+Installed: composite.layer, composite.matchLighting, vision.segmentation.
+Missing: actor.render.
+• actor.render: no composition of installed tools can produce this; I drafted a development proposal that must be compiled into a signed build before it can be tested.
+  Alternative now: No on-device photoreal actor generator is installed. Alternatives: film a practical stand-in (replaced/graded in post), import pre-rendered co-star footage, or use the companion computer with a renderer you install.
+
+=== 4. Structured scene breakdown ===
+1. EXT. UNIVERSITY CAMPUS - PRE-DAWN — 2/8 pg, ~15s | cast: BEAU | live: yes, digital co-star: no | beat: romantic tension | vfx: snowfall / snow cover; visible breath (cold); practical/virtual Christmas lights
+2. INT. AQUATIC CENTER - POOL DECK - PRE-DAWN — 7/8 pg, ~52s | cast: OLIVER, BEAU | live: yes, digital co-star: yes | beat: romantic tension | vfx: underwater photography or underwater composite; dive / splash — water simulation or practical
+3. INT. AQUATIC CENTER - POOL DECK - MORNING — 7/8 pg, ~52s | cast: COACH HALVORSEN, MARCUS, BEAU, OLIVER | live: yes, digital co-star: yes | vfx: crowd in stands
+4. INT. DORMITORY - BEAU'S ROOM - NIGHT — 6/8 pg, ~45s | cast: PRIYA, BEAU | live: yes, digital co-star: yes | vfx: practical/virtual lights
+5. EXT. AQUATIC CENTER - DAWN — 2/8 pg, ~15s | cast: OLIVER, BEAU | live: yes, digital co-star: yes | beat: romantic tension | vfx: snowfall / snow cover
+6. INT. AQUATIC CENTER - POOL DECK - DAWN — 4/8 pg, ~30s | cast: OLIVER, BEAU | live: yes, digital co-star: yes | beat: romantic tension
+7. INT. AQUATIC CENTER - LOCKER ROOM - DAY — 5/8 pg, ~37s | cast: OLIVER, BEAU | live: yes, digital co-star: yes | beat: rivalry
+8. EXT. CAMPUS QUAD - CHRISTMAS TREE LIGHTING - NIGHT — 4/8 pg, ~30s | cast: CROWD, MARCUS, BEAU, OLIVER | live: yes, digital co-star: yes | vfx: crowd extension; crowd in stands
+9. INT. AQUATIC CENTER - POOL DECK - NIGHT — 5/8 pg, ~37s | cast: OLIVER, BEAU | live: yes, digital co-star: yes | beat: romantic tension
+Characters: BEAU (9 sc, 17 lines, liveActionUser), OLIVER (7 sc, 14 lines, digitalActor), MARCUS (2 sc, 2 lines, digitalActor), COACH HALVORSEN (1 sc, 4 lines, digitalActor), CROWD (1 sc, 1 lines, digitalActor), PRIYA (1 sc, 4 lines, digitalActor)
+Locations: 6; estimated runtime 5 min 13 s
+
+=== 5. JARVIS — BEGIN PRODUCTION ===
+JARVIS [rules] → intent: beginProduction
+All required capabilities are installed (pipeline.beginProduction@1.0.0). Started JARVIS — BEGIN PRODUCTION (job job_e233a1ab97664a47).
+job job_e233a1ab97664a47: needsUser 8/18 — needs you: Record live-action takes in the Camera studio for scene(s): 1, 2, 3, 4, 5, 6, 7, 8, 9. Resume when done.
+
+=== 6. Record/import live-action footage (synthetic green-screen takes with dialogue audio) ===
+Logged take 1B-T1 (6.00 s, 1280x720)
+Logged take 2B-T1 (6.00 s, 1280x720)
+Logged take 3A-T1 (6.00 s, 1280x720)
+Logged take 4B-T1 (6.00 s, 1280x720)
+Logged take 5B-T1 (6.00 s, 1280x720)
+Logged take 6A-T1 (6.00 s, 1280x720)
+Logged take 7B-T1 (6.00 s, 1280x720)
+Logged take 8B-T1 (6.00 s, 1280x720)
+Logged take 9A-T1 (6.00 s, 1280x720)
+job job_e233a1ab97664a47 [JARVIS — BEGIN PRODUCTION]: needsUser 10/18
+  needs you: 19 shot(s) need digital co-star performances, but no on-device digital-actor renderer is installed. Options: (1) record a practical stand-in and use it as the co-star plate, (2) import pre-rendered co-star clips per shot in the VFX studio, or (3) pair the companion computer with a supported renderer. Resume once each shot has a co-star layer.
+
+=== 7. Digital co-star layers + virtual set plates ===
+Co-star layer ast_d57f1f2e74704c87 attached to shot sht_a8e8722bd99d402f
+Co-star layer ast_00890aeb3604439c attached to shot sht_b2a2f042dc3c43c7
+Co-star layer ast_fac01ab32a4b42e7 attached to shot sht_4c9230cd92d949bc
+Co-star layer ast_8bb88dcebe68476e attached to shot sht_5fd5534075424b26
+Co-star layer ast_1a0d806190fa4737 attached to shot sht_564d4ec83d584b75
+Co-star layer ast_c12177ed22e74b7d attached to shot sht_1d82878de08c43b1
+Co-star layer ast_b7e5914313074476 attached to shot sht_09cac9fa4fb54b63
+Co-star layer ast_a29c5571da784b04 attached to shot sht_593575d5dc424673
+Co-star layer ast_fb7e211baccf4de2 attached to shot sht_e84bcd78cde24e7d
+Co-star layer ast_ea2fccc0ca1347f8 attached to shot sht_ba9f5877ffe14b2a
+Co-star layer ast_6de85bf7f05a417a attached to shot sht_766ae4c9ce824e72
+Co-star layer ast_f5cd224a54084508 attached to shot sht_7cb0000d9fec40d2
+Co-star layer ast_dfc8f1e99e0e41d2 attached to shot sht_1e310ea5ccda466e
+Co-star layer ast_7cbf216ae8f04957 attached to shot sht_73162a6fae8d419e
+Co-star layer ast_5ea7ac08451944ea attached to shot sht_e85af39a545148f3
+Co-star layer ast_8210cff0d3814a46 attached to shot sht_955b877d3b4441af
+Co-star layer ast_edc063a2b57d4a3a attached to shot sht_66cdc365c44f414b
+Co-star layer ast_a9f720deb1904cd3 attached to shot sht_0ed0c0dbd1c04e2e
+Co-star layer ast_cd3777c38d2046e0 attached to shot sht_896971030fa24b81
+Plate ast_dfc3980640694972 is now the background for virtual set UNIVERSITY CAMPUS
+Plate ast_538dd55b4d844bb7 is now the background for virtual set AQUATIC CENTER - POOL DECK
+Plate ast_610c9c8655824ef3 is now the background for virtual set DORMITORY - BEAU'S ROOM
+Plate ast_94bf26239f94411d is now the background for virtual set AQUATIC CENTER
+Plate ast_682be24108874580 is now the background for virtual set AQUATIC CENTER - LOCKER ROOM
+Plate ast_175fc18c71944a08 is now the background for virtual set CAMPUS QUAD - CHRISTMAS TREE LIGHTING
+
+=== 8. Subject segmentation + compositing + VFX + assembly + mix + QC (pipeline resumes) ===
+job job_e233a1ab97664a47 [JARVIS — BEGIN PRODUCTION]: needsUser 16/18
+  needs you: Review the First Cut in Editing and approve it (or make changes), then resume to export.
+
+=== 9. Edit multiple clips (split, trim, cross-dissolve, subtitle) and add music ===
+Music bed added to A2 (49.1 s)
+Split 2B-T1 at 8.0s, trimmed 0.5s, added cross-dissolve + subtitle. Clips on V1: 10; duration 49.12 s; revision 16
+
+=== 10. Approve the cut and export (pipeline step 18) + explicit exports ===
+First Cut approved.
+job job_e233a1ab97664a47 [JARVIS — BEGIN PRODUCTION]: completed 18/18
+Exported /src/test-output/studio/prj_5889e59971a44ac7/exports/first-cut-720p-hevc.mp4
+  1280x720 @ 24.000 fps, hevc, audio: yes, duration 48.12 s (timeline 49.12 s), render 15.8 s
+  Label: Native 720p
+Exported /src/test-output/studio/prj_5889e59971a44ac7/exports/first-cut-1080p-h264.mp4
+  1920x1080 @ 24.000 fps, h264, audio: yes, duration 48.12 s (timeline 49.12 s), render 14.2 s
+  Label: 1080p (upscaled from 720p — not native)
+stream|codec_name=hevc|codec_type=video|width=1280|height=720|r_frame_rate=24/1
+stream|codec_name=aac|codec_type=audio|r_frame_rate=0/0
+stream|codec_name=mov_text|codec_type=subtitle|width=N/A|height=N/A|r_frame_rate=0/0
+format|duration=48.125000
+decode check (full decode, errors only):
+decoded OK
+
+=== 11. Swift reference compositor on a real frame (chroma segmentation + composite + snow) ===
+Segmented subject: coverage 9.5%, bounds 81,43 48x114; composited onto 320x180 plate with snowfall → test-output/swift-composite.ppm
+
+=== 12. Interrupted job: kill -9 mid-render, then recover ===
+job job_272ae782765c4b64 started (pid 3892)
+jarvis-cli process 3892 killed with SIGKILL mid-render
+confirmed: process 3892 is gone
+job_272ae782765c4b64 Crash-recovery demo render: running 3/6 attempts=1
+Recovered interrupted jobs: job_272ae782765c4b64
+job job_272ae782765c4b64 [Crash-recovery demo render]: completed 6/6
+job_272ae782765c4b64 Crash-recovery demo render: completed 6/6 attempts=2
+
+=== 13. Skill Forge: detect gap → design → test → approve → resume task ===
+Request: "generate subtitles from the screenplay" → capability subtitles.fromScript
+Installed? no — missing ["subtitles.fromScript"]
+Designed workflow forge.subtitles.fromScript@1.0.0: script.parse → text.extractDialogue → subtitle.srtFromDialogue
+  test auto: produces srt from fixtures: PASS (2.69 ms) ok
+Owner approved → forge.subtitles.fromScript@1.0.0 ACTIVE
+Resumed original task: 42 subtitle cues generated. First cue:
+1
+00:00:00,000 --> 00:00:04,667
+You know the lights work, right? There's a switch. It's a whole thing.
+
+=== 14. Privacy audit ===
+Network requests evaluated by the gate: 0; allowed to external hosts: 0
+Probe: cloud AI host api.openai.com → denied("offline production mode: external network disabled")
+
+=== 15. Production dashboard (measured) ===
+Synchronised Motion: Under the Mistletoe
+Scenes: 9 (filmed 9, approved 0)
+Live-action coverage: 9/9 scenes have takes (100%) — 9 takes total
+Digital actors: 5 (5 missing references)
+Locations with virtual sets: 6/6
+Jobs: 0 running, 0 failed, 0 waiting on you
+Timelines: 1, exports: 2
+Required actions:
+  • Add reference images for 5 digital actor(s)

@@ -1,0 +1,76 @@
+# Builds the unsigned ZMF-Hollywood-Studios IPA on a GitHub-hosted macOS runner (free for public repositories).
+# The IPA is unsigned by design: sign it with Signulous (or your own certificate) before installing.
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write     # only used to attach the IPA to a GitHub pre-release download page
+
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_VERSION: "0.3.0"
+  IPA_NAME: ZMF-Hollywood-Studios-V0.3.0.ipa
+
+jobs:
+  core-tests:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: scripts/ci/select-xcode.sh
+      - name: Core unit tests (JarvisCore)
+        run: swift test 2>&1 | tee core-tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: core-tests-log, path: core-tests.log, retention-days: 14 }
+
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: scripts/ci/select-xcode.sh
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: cd App && xcodegen generate
+      - name: Resolve package dependencies
+        run: xcodebuild -resolvePackageDependencies -project App/JarvisStudios.xcodeproj -scheme JarvisStudios
+      - name: Build Release for physical arm64 iPhone (unsigned)
+        run: scripts/ci/build-unsigned.sh
+      - name: Package and verify IPA
+        run: scripts/ci/package-ipa.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-logs
+          path: |
+            build/xcodebuild.log
+            build/errors.txt
+            build/verify.txt
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZMF-Hollywood-Studios-V0.3.0-ipa
+          path: build/${{ env.IPA_NAME }}
+          retention-days: 90
+      - name: Publish pre-release download page
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${APP_VERSION}-build.${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "build/${IPA_NAME}" build/verify.txt \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "ZMF Hollywood Studios V${APP_VERSION} (build ${GITHUB_RUN_NUMBER}) — UNSIGNED" \
+            --notes-file build/release-notes.md

@@ -1,0 +1,52 @@
+name: Clone Cinema render test
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "Sources/JarvisApple/Cinema/**"
+      - "Sources/JarvisApple/AVFrameSink.swift"
+      - "Sources/JarvisCore/LiveAction/**"
+      - "Sources/JarvisCore/Animation/**"
+      - "Sources/cinema-demo/**"
+      - "scripts/ci/fetch-pd-images.py"
+      - ".github/workflows/cinema-test.yml"
+permissions:
+  contents: write
+jobs:
+  cinema:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: bash scripts/ci/select-xcode.sh
+      - name: Fetch public-domain test images (Wikimedia Commons, PD/CC0 only)
+        run: python3 scripts/ci/fetch-pd-images.py pd
+      - name: Build cinema-demo (release)
+        run: |
+          set -o pipefail
+          swift build -c release --product cinema-demo 2>&1 | tee build.log | grep -E "error|Build" | tail -60
+      - name: Render a Clone Cinema scene
+        run: |
+          set -o pipefail
+          .build/release/cinema-demo --images pd --out cinema-output --width 1920 2>&1 | tee cinema-run.log
+          cp pd/credits.txt cinema-output/
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clone-cinema-test
+          path: |
+            cinema-output/*.mp4
+            cinema-output/*.json
+            cinema-output/credits.txt
+            build.log
+      - name: Publish test render for viewing
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="clone-cinema-test-${GITHUB_RUN_NUMBER}"
+          printf "Clone Cinema CI test render (public-domain portrait paintings + openly licensed location photograph credited below; painted sitters, not a real event).\n\nCredits:\n\n\`\`\`\n%s\n\`\`\`\n" "$(cat pd/credits.txt)" > notes.md
+          gh release create "$TAG" cinema-output/*.mp4 --target "$GITHUB_SHA" --prerelease --title "Clone Cinema test render ${GITHUB_RUN_NUMBER}" --notes-file notes.md

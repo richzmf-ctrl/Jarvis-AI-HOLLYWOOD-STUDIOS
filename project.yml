@@ -1,0 +1,84 @@
+name: ZMFStudios
+options:
+  bundleIdPrefix: com.zmfhollywood
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Manual
+packages:
+  StableDiffusion:
+    url: https://github.com/apple/ml-stable-diffusion
+    revision: ea2805dc1945be20561c77e5f6d1d9a5a637cda2
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation
+    exactVersion: 0.9.21
+targets:
+  ZMFStudios:
+    type: application
+    platform: iOS
+    sources:
+      - path: ZMFStudios
+    dependencies:
+      - package: StableDiffusion
+      - package: ZIPFoundation
+    entitlements:
+      path: ZMFStudios/Resources/ZMFStudios.entitlements
+      properties:
+        com.apple.developer.kernel.increased-memory-limit: true
+    info:
+      path: ZMFStudios/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: ZMF Studios
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen:
+          UIColorName: LaunchBlack
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIRequiredDeviceCapabilities: [arm64, metal]
+        NSMicrophoneUsageDescription: ZMF Studios records voice samples for your actors. Recordings stay on this iPhone.
+        NSCameraUsageDescription: ZMF Studios captures reference photos and live-action footage. Media stays on this iPhone.
+        NSPhotoLibraryUsageDescription: ZMF Studios imports reference photos and footage you choose. Nothing is uploaded.
+        NSPhotoLibraryAddUsageDescription: ZMF Studios can save your exported productions to Photos.
+        NSSpeechRecognitionUsageDescription: Voice samples are transcribed on-device only (requiresOnDeviceRecognition).
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zmfhollywood.studios
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_PREVIEWS: YES
+  ZMFStudiosTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ZMFStudiosTests
+    dependencies:
+      - target: ZMFStudios
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zmfhollywood.studios.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/ZMFStudios.app/ZMFStudios"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  ZMFStudios:
+    build:
+      targets:
+        ZMFStudios: all
+        ZMFStudiosTests: [test]
+    test:
+      targets:
+        - ZMFStudiosTests

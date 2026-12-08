@@ -15,6 +15,11 @@ ZMFStudios/
     Book/         BookImporter (PDF/OCR, EPUB, TXT, Fountain), BookAnalyzer (hierarchical), TextUtils
     Production/   JarvisDirector, ScreenplayPipeline, TemplateWriter, ShotPlanner, CastingDirector,
                   ContinuitySupervisor, ConsentGuard, CareerEngine, ReleasePackager, BackupService, DemoContent
+    VirtualProduction/
+                  VirtualProductionStudio (films shots/scenes with the cast; StagePlanner, AudioMux),
+                  PerformerCutout (Vision person matte + face landmarks, dialogue-driven mouth), CGISetBuilder
+                  (SceneKit sets, camera moves, Metal renderer), VFXLibrary + FootageVFX (Core Image effects,
+                  chroma key, segmentation background replacement, retiming), SoundEffects (synthesised SFX)
     Media/        MediaStore (sandbox, data protection), QualityAnalyzer (Vision), VideoComposer (AVFoundation),
                   TitleRenderer (titles, credits, motion previews, posters), CutAssembler, TrailerDirector, AudioServices
   Views/          SwiftUI screens per department
@@ -25,7 +30,8 @@ ZMFStudiosTests/  XCTest unit + integration tests (run in the iOS Simulator on G
 - **One heavy job at a time.** `JarvisDirector` serialises model work; the diffusion pipeline loads with `reduceMemory` and can be unloaded.
 - **Checkpoints.** `RenderJob` records the completed pipeline stage; each written scene is saved immediately. Jobs left running when the app is killed become *Interrupted* on next launch and resume from the checkpoint (TEST 20).
 - **Separate ledgers.** Career XP (`careerXP`, `skillXP`, `CareerEvent`) vs. measured quality (`QualityReport` on each `Take`). The UI shows them separately and nothing converts one into the other (TEST 15).
-- **Truthful media kinds.** `TakeMediaKind` distinguishes filmed/imported/transformed live action from generated stills, motion previews and storyboards. `CutAssembler` counts them, and the final cut is only *complete* when every shot is approved live-action footage.
+- **Truthful media kinds.** `TakeMediaKind` distinguishes filmed/imported/transformed live action from virtual-production renders, generated stills, motion previews and storyboards. `CutAssembler` counts live-action and rendered shots separately. A cut is a *complete live-action cut* only when every shot is live action. A cut covered partly by renders is reported as *COMPLETE (VIRTUAL PRODUCTION)*, with the counts, and is labelled that way in ZMF+.
+- **Virtual production pipeline.** Each shot goes through these steps: consent check → performer plates (reference → person matte → face landmarks) → set (cached SD location plate per scene, or SceneKit CGI) → dialogue (cloned voice if consented, else system voice) → loudness envelope → per-frame Core Image composite (2.5D camera with parallax, breathing, mouth, light match, DOF, VFX, grade, letterbox, grain, "rendered, not filmed" bug) → AVAssetWriter → AudioMux (dialogue + ambience + SFX) → a `Take` of kind *Virtual Production Render* with a measured quality report.
 - **Consent enforcement.** `ConsentGuard` is checked by casting, image generation, voice/table read, export and release packaging. Revocation blocks future use and can delete source media (TEST 23).
 - **Privacy.** No networking code (enforced in CI by `scripts/privacy_check.sh`), CloudKit disabled, files written with iOS Data Protection.
 - **Migrations.** `ZMFSchema` only ever *adds* models and defaulted properties, so SwiftData migrates existing stores in place. If a store ever cannot be opened it is moved to `Backups/` (never deleted). Dictionaries are stored as JSON blobs so new skills never reset data.

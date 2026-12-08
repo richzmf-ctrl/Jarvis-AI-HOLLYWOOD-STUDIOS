@@ -22,3 +22,12 @@ Run these after installing the signed IPA. Use airplane mode for steps marked �
 18. ✈︎ Studio › Infinite Omniverse: Phase 0 shows Synchronised Motion; the map shows U-003/U-004 as CLASSIFIED and hides U-005/U-006/Earth Prime until the Canon Vault toggle is on.
 19. ✈︎ Create a fantasy production → it is registered as a new universe with an internal connection plan. Mark a character deceased, write a sequel with them, tap *Check canon & approve* → blocker; resolve via *Alternate timeline*.
 20. ✈︎ Autonomous Studio: enable, *Run one step now* several times; watch the queue advance and pause with the device warm.
+21. ✈︎ Scenes & Shots (demo production) › a dialogue shot › *Film this shot with the cast*. Check the following:
+    - the cast list shows CHARACTER names;
+    - the render plays with the set, camera move, the speaker's mouth moving with the cloned line, and ambience and SFX;
+    - the take is labelled *Virtual Production Render*.
+22. ✈︎ *Film scene* on the swimming scene with backdrop *CGI set* → the Olympic pool set renders with caustics and bubbles.
+23. ✈︎ Editor › Assemble rough cut → report says *COMPLETE (VIRTUAL PRODUCTION)* or *INCOMPLETE* with live-action vs rendered counts. Clips show *Rendered* pills.
+24. ✈︎ Film a live-action take, then use *VFX…* on it: green-screen key or *Replace background*, slow motion 50 %, rain. This produces a new *Transformed Footage* take, and the original stays unchanged.
+25. ✈︎ Studio › VFX & CGI Studio: render a preview of each set; audition sound effects. Audio Studio › add SFX to the library.
+26. ✈︎ Revoke likeness consent on a real-person actor cast in a shot → *Film this shot* is blocked.

@@ -47,3 +47,17 @@ Nothing below is marked passed unless the CI run verifies it.
 | testWorldTreeDNA | Biological + adoptive ancestry traversal, no duplicates |
 | testAutonomousSettingsLockConsent | 20 capabilities; consent / third-party restrictions cannot be relaxed |
 | testBundledModelsAbsentInSimulatorAreReportedHonestly | Capability report says "Needs model" when weights are absent |
+
+## Virtual production, VFX, SFX and CGI tests (`ZMFStudiosTests/VirtualProductionTests.swift`)
+| Test | Covers |
+|---|---|
+| testFilmsAShotWithTheCastIntoRealVideo | End to end: cast character → performer plate → set → VFX → SFX/ambience mix → MP4 with video + audio tracks, correct duration and size; take kind *Virtual Production Render*; the cut counts it as rendered, not live action |
+| testConsentBlocksFilmingARealLikenessWithoutPermission | Real-person likeness without consent cannot be filmed; no take is created |
+| testRendersAreNeverLiveAction | Take kinds, cut reports and CutVersion keep renders separate from live action |
+| testCoveragePrefersApprovedTakeThenNewestRender | Cut uses the approved take first, then the newest render; previews never count |
+| testCapabilityReportStaysHonest | Virtual production / VFX / SFX available; photoreal text-to-video still *unavailable* |
+| testEveryVFXKeepsTheFrameAndRenders, testLightningActuallyFlashes, testParticlesAreDeterministicAndVisible, testChromaKeyRemovesGreenOnly | VFX library |
+| testMouthOpensWithDialogue, testCutoutKeepsPlateSize, testEnvelopeFollowsSpeech | Performer cutout, no invented mouth without a face, dialogue loudness envelope |
+| testStageLayoutFollowsShotGrammar | Close-up, over-the-shoulder and wide staging; camera parallax |
+| testCGISetsBuildWithACamera, testCGIRendersAFrameWhenMetalIsAvailable | All 8 SceneKit sets build; GPU frame render (skipped only if the simulator has no Metal) |
+| testSoundEffectsAreDeterministicAndNormalised, testSoundEffectRendersAudioFile, testSuggestionsFollowTheScript | SFX synthesis and script-driven suggestions |

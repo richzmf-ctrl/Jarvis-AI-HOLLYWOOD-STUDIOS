@@ -27,6 +27,7 @@ struct CreateProductionView: View {
     var body: some View {
         Form {
             Section {
+                NavigationLink { ProductionLibraryView() } label: { Label("Production Library", systemImage: "books.vertical") }
                 Button { created = DemoContent.installSynchronisedMotion(context: context) } label: {
                     Label("Open demo: Synchronised Motion — Season 1", systemImage: "figure.pool.swim")
                 }

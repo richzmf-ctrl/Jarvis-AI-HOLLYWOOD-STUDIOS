@@ -4,7 +4,7 @@
 ZMFStudios/
   App/            App entry, tab navigation (Studio · Talent · Create · Library · ZMF+)
   Theme/          Cinematic black / champagne gold design system, haptics
-  Models/         SwiftData schema (ZMFSchema 0.2.0, additive lightweight migration), career maths, skills,
+  Models/         SwiftData schema (ZMFSchema 0.3.0, additive lightweight migration), career maths, skills,
                   OmniverseModels (universes, phases, sagas, characters, WorldTreeDNA, events, plans, conflicts, revisions)
   Services/
     AI/           LanguageEngine (Apple on-device FM | rule-based), DiffusionImageEngine (Core ML),
@@ -41,3 +41,5 @@ ZMFStudiosTests/  XCTest unit + integration tests (run in the iOS Simulator on G
 
 ## Production hierarchy
 Studio → Production → (Season) → Episode → Scene → Shot → Take. Feature/short/trailer productions use a single Episode as "the film".
+- **One virtual stage.** Shots, text prompts and images all build a `VPRequest` (cast, dialogue lines, framing, set, options). That request goes to `VirtualProductionStudio.render`. Frames are composited by Core Image and rendered straight into the encoder's pixel buffers (`TitleRenderer.writeMovieCI`) at 24 fps. Matted performers and location plates are cached, so later shots start instantly.
+- **Image-model speed.** `DiffusionImageEngine` keeps the pipeline resident on devices with ≥ 6 GB RAM. It's prewarmed in the background at launch (skipped in Low Power Mode or when warm) and unloaded on memory warnings. It's serialised with a lock, so the UI never waits on it.

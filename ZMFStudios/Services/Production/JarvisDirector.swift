@@ -15,6 +15,7 @@ final class JarvisDirector {
     var activeStatus: String = ""
     var lastError: String?
     var messages: [String] = []
+    var imageModelWarm = false
     @ObservationIgnored private var container: ModelContainer?
     @ObservationIgnored private var currentTask: Task<Void, Never>?
     @ObservationIgnored private var diffusion: DiffusionImageEngine?
@@ -32,6 +33,24 @@ final class JarvisDirector {
         }
         try? ctx.save()
         say("J.A.R.V.I.S. online. Language engine: \(languageEngine.name).")
+        prewarmImageModel()
+    }
+
+    /// Loads (and on first launch, compiles for the Neural Engine) the image model in the background, so the first
+    /// headshot or storyboard doesn't wait for it. Skipped in Low Power Mode or when the iPhone is warm.
+    func prewarmImageModel() {
+        guard let engine = diffusionEngine(), !engine.isLoaded, device.canRunHeavyJob,
+              !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        imageModelWarm = false
+        Task.detached(priority: .utility) { [weak self] in
+            let start = Date()
+            let ok = (try? engine.load()) != nil
+            let secs = Date().timeIntervalSince(start)
+            await MainActor.run {
+                self?.imageModelWarm = ok
+                if ok { self?.say(String(format: "Image model ready (warmed up in %.0f s).", secs)) }
+            }
+        }
     }
 
     func say(_ s: String) {
@@ -73,6 +92,15 @@ final class JarvisDirector {
                 let n = ShotPlanner.planProduction(production, context: context, wardrobe: (try? context.fetch(FetchDescriptor<WardrobeItem>())) ?? [])
                 self?.say("Screenplay complete for \(production.title). \(n) shots planned.")
                 Haptics.success()
+                if UserDefaults.standard.bool(forKey: AutoFilmDirector.autoFilmKey), let self {
+                    self.activeJobTitle = "Filming: \(production.title)"
+                    let report = try await AutoFilmDirector.makeMovie(production: production, jarvis: self, context: context) { p, s in
+                        self.activeProgress = p
+                        self.activeStatus = s
+                    }
+                    self.say(report)
+                    Haptics.success()
+                }
             } catch is CancellationError {
                 job.status = JobStatus.paused.rawValue
                 self?.say("Paused. Resume anytime from \(ScreenplayPipeline.Stage(rawValue: job.completedSteps)?.title ?? "the last checkpoint").")
@@ -96,7 +124,8 @@ final class JarvisDirector {
     }
 
     func unloadHeavyModels() {
-        diffusion?.unload()
+        if let engine = diffusion { Task.detached(priority: .utility) { engine.unload() } }
+        imageModelWarm = false
         say("Unloaded image model to free memory.")
     }
 
@@ -109,7 +138,8 @@ final class JarvisDirector {
         guard device.canRunHeavyJob else { return (nil, "Device is too hot (\(device.thermalLabel)). Let it cool, then retry.") }
         let steps = profile(context).diffusionSteps
         activeJobTitle = "Generating image"
-        activeStatus = "Loading model…"
+        activeStatus = engine.isLoaded ? "Starting…" : "Loading image model (first image only)…"
+        let started = Date()
         defer { activeJobTitle = nil }
         let refCG = reference?.cgImage.flatMap { Self.squareCrop($0, side: 512) }
         let result: Result<[CGImage], Error> = await Task.detached(priority: .userInitiated) {
@@ -128,7 +158,8 @@ final class JarvisDirector {
         switch result {
         case .success(let imgs):
             guard let cg = imgs.first else { return (nil, "The safety checker rejected the image. Try a different prompt.") }
-            return (UIImage(cgImage: cg), "Generated locally in \(steps) steps · seed \(seed)")
+            imageModelWarm = true
+            return (UIImage(cgImage: cg), String(format: "Generated locally in %.1f s · %d steps · seed %u", Date().timeIntervalSince(started), steps, seed))
         case .failure(let e):
             return (nil, "Generation failed: \(e.localizedDescription)")
         }

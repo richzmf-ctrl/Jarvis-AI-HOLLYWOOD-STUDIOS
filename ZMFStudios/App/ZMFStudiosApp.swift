@@ -23,6 +23,9 @@ struct ZMFStudiosApp: App {
                     OmniverseSeeder.ensureFounded(container.mainContext)
                     AutonomousStudio.shared.attach(container: container, jarvis: jarvis)
                 }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                    jarvis.unloadHeavyModels()
+                }
         }
         .modelContainer(container)
     }
@@ -40,10 +43,10 @@ struct RootView: View {
                         .tabItem { Label("Studio", systemImage: "building.columns") }.tag(0)
                     NavigationStack { TalentAgencyView() }
                         .tabItem { Label("Talent", systemImage: "person.2.crop.square.stack") }.tag(1)
+                    NavigationStack { FilmStudioView() }
+                        .tabItem { Label("Film", systemImage: "video.fill") }.tag(2)
                     NavigationStack { CreateProductionView() }
-                        .tabItem { Label("Create", systemImage: "film.stack") }.tag(2)
-                    NavigationStack { ProductionLibraryView() }
-                        .tabItem { Label("Library", systemImage: "books.vertical") }.tag(3)
+                        .tabItem { Label("Create", systemImage: "film.stack") }.tag(3)
                     NavigationStack { ZMFPlusView() }
                         .tabItem { Label("ZMF+", systemImage: "play.tv") }.tag(4)
                 }

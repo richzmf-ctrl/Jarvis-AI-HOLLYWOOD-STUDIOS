@@ -39,7 +39,8 @@ struct FilmingOptions {
     var grade = ColorGrade()
     var outputHeight = 720
     var voice: DialogueVoice = .best
-    var fps: Int32 = 30
+    var fps: Int32 = 24            // cinema frame rate (also 20 % fewer frames to render than 30 fps)
+    var aspect: AspectRatioOption = .widescreen
 
     /// J.A.R.V.I.S.'s suggestions from the scene and shot text (the director can change every one).
     static func suggested(for shot: Shot) -> FilmingOptions {
@@ -160,20 +161,58 @@ enum StagePlanner {
 struct StagedPerformer {
     var slot: StageSlot
     var plate: PerformerPlate
-    var speaking: Bool
+    var castIndex: Int
     var phase: Double
 }
 
 // MARK: - Filming
 
-/// ZMF Virtual Production: films a planned shot with the cast characters in it.
+/// One character on set: the name shown in the production (character name, or the actor's name in quick clips).
+struct VPCastMember {
+    var name: String
+    var actor: DigitalActor
+}
+
+/// A line of dialogue, spoken by `speaker` (index into the cast).
+struct VPLine {
+    var speaker: Int
+    var text: String
+}
+
+/// Everything the virtual stage needs to film one clip — a planned shot, a text prompt or an image.
+struct VPRequest {
+    var cast: [VPCastMember] = []
+    var lines: [VPLine] = []
+    var shotType: ShotType = .medium
+    var minSeconds: Double = 4
+    var text = ""                   // scene description: drives VFX/SFX/set/ambience suggestions
+    var platePrompt: String?        // image-model prompt for the location
+    var plateCacheKey: String?      // same key → same location (continuity across a scene)
+    var backdropImage: CGImage?     // storyboard frame or the user's picture (image-to-video)
+    var splitBackdropSubject = false
+    var seed = 1
+    var night = false
+    var options = FilmingOptions()
+}
+
+struct VPRender {
+    var url: URL
+    var seconds: Double
+    var notes: [String]
+    var setDescription: String
+    var reference: CGImage?
+}
+
+/// ZMF Virtual Production: films clips with the cast characters in them.
 /// Performers come from their approved reference images (matted with on-device person segmentation), the set is a
-/// generated location plate or a real-time 3D CGI set, the camera moves in 2.5D/3D, mouths move with the dialogue,
-/// VFX and grading are applied per frame, and dialogue + ambience + SFX are mixed into the clip.
-/// Output is real H.264 video — honestly labelled as a rendered virtual-production take, never as live-action footage.
+/// generated location, the user's image, or a real-time 3D CGI set; the camera moves in 2.5D/3D, mouths move with the
+/// dialogue, VFX and grading are applied per frame on the GPU, and dialogue + ambience + SFX are mixed into the clip.
+/// Output is real H.264 video — honestly labelled as a rendered virtual-production clip, never as live-action footage.
 @MainActor
 enum VirtualProductionStudio {
-    static let maxShotSeconds = 20.0
+    static let maxShotSeconds = 30.0
+    /// Matted performers are cached, so every shot after the first one starts instantly.
+    private static var plateCache: [String: PerformerPlate] = [:]
 
     nonisolated static func sceneText(_ shot: Shot) -> String {
         let s = shot.scene
@@ -196,50 +235,126 @@ enum VirtualProductionStudio {
     }
 
     nonisolated static func blockers(for shot: Shot, in p: Production) -> [String] {
-        cast(of: shot, in: p).compactMap { c in
+        blockers(cast(of: shot, in: p).map { VPCastMember(name: $0.name, actor: $0.actor) })
+    }
+
+    nonisolated static func blockers(_ cast: [VPCastMember]) -> [String] {
+        cast.compactMap { c in
             let d = ConsentGuard.check(c.actor, for: .likeness)
             return d.allowed ? nil : "\(c.name): \(d.reason)"
         }
     }
 
+    // MARK: Shots
+
     static func film(shot: Shot, production p: Production, options: FilmingOptions, jarvis: JarvisDirector, context: ModelContext,
                      progress: @escaping (Double, String) -> Void = { _, _ in }) async throws -> FilmingResult {
+        var req = VPRequest()
+        req.cast = cast(of: shot, in: p).map { VPCastMember(name: $0.name, actor: $0.actor) }
+        if !shot.dialogue.isEmpty, !req.cast.isEmpty { req.lines = [VPLine(speaker: 0, text: shot.dialogue)] }
+        req.shotType = shot.type
+        req.minSeconds = shot.intendedSeconds
+        req.text = sceneText(shot)
+        req.platePrompt = PromptBuilder.locationPlate(scene: shot.scene, shot: shot)
+        let wide = shot.type == .establishing || shot.type == .wide
+        req.plateCacheKey = "\(p.title)|\(shot.scene?.heading ?? shot.locationName)|\(shot.scene?.timeOfDay ?? "")|\(wide ? "wide" : "mid")"
+        if options.backdrop == .storyboard { req.backdropImage = MediaStore.image(shot.storyboardFile)?.cgImage }
+        req.seed = shot.seed
+        req.night = isNight(shot)
+        req.options = options
+        req.options.aspect = p.aspect
+        let r = try await render(req, jarvis: jarvis, context: context, progress: progress)
+
+        let take = Take(number: (shot.takes.map(\.number).max() ?? 0) + 1, mediaFile: MediaStore.relative(r.url), kind: .virtualProduction)
+        take.shot = shot
+        take.outPoint = r.seconds
+        take.directorNote = "Virtual production render (\(r.setDescription)). " + r.notes.joined(separator: " ")
+        context.insert(take)
+        if shot.approvedTake == nil { shot.status = ShotStatus.rendered.rawValue }
+        try? context.save()
+        // Identity measurement runs after the take is ready — it never delays filming.
+        let url = r.url, ref = r.reference
+        Task {
+            var q = await QualityAnalyzer.analyze(videoURL: url, reference: ref)
+            q.notes.append("Virtual production render — not live-action footage.")
+            take.quality = q
+            try? context.save()
+        }
+        progress(1, "Filmed \(shot.code)")
+        return FilmingResult(take: take, url: r.url, seconds: r.seconds, notes: [r.setDescription] + r.notes)
+    }
+
+    /// Films every shot of a scene in order. Stops at the first consent blocker.
+    static func filmScene(_ scene: SceneItem, production p: Production, base: FilmingOptions? = nil, onlyUnfilmed: Bool = true,
+                          jarvis: JarvisDirector, context: ModelContext, progress: @escaping (Double, String) -> Void = { _, _ in }) async throws -> [FilmingResult] {
+        let shots = scene.sortedShots.filter { !onlyUnfilmed || $0.takes.allSatisfy { !$0.kind.coversShot } }
+        var results: [FilmingResult] = []
+        for (i, shot) in shots.enumerated() {
+            try Task.checkCancellation()
+            var o = FilmingOptions.suggested(for: shot)
+            if let base {
+                o.backdrop = base.backdrop; o.outputHeight = base.outputHeight; o.voice = base.voice; o.fps = base.fps
+                if base.cgiSet != nil { o.cgiSet = base.cgiSet }
+                if !base.effects.isEmpty { o.effects = base.effects }
+            }
+            let r = try await film(shot: shot, production: p, options: o, jarvis: jarvis, context: context) { f, s in
+                progress((Double(i) + f) / Double(max(1, shots.count)), "\(shot.code): \(s)")
+            }
+            results.append(r)
+        }
+        return results
+    }
+
+    // MARK: The virtual stage
+
+    static func render(_ req: VPRequest, jarvis: JarvisDirector, context: ModelContext,
+                       progress: @escaping (Double, String) -> Void = { _, _ in }) async throws -> VPRender {
         var notes: [String] = []
-        let blocked = blockers(for: shot, in: p)
+        let blocked = blockers(req.cast)
         guard blocked.isEmpty else { throw FilmingError.consent(blocked.joined(separator: "; ")) }
-        let castList = cast(of: shot, in: p)
-        let text = sceneText(shot)
-        let night = isNight(shot)
-        let size = p.aspect.renderSize(height: options.outputHeight)
+        let options = req.options
+        let text = req.text
+        let night = req.night
+        let size = req.options.aspect.renderSize(height: options.outputHeight)
         let rect = CGRect(origin: .zero, size: size)
 
-        // 1 · Performers.
+        // 1 · Performers (matted once, then cached).
         progress(0.04, "Bringing the cast to set")
-        var performers: [(name: String, actor: DigitalActor, plate: PerformerPlate)] = []
-        for (name, actor) in castList {
-            var cg = QualityAnalyzer.referenceImage(for: actor)
+        var plates: [PerformerPlate] = []
+        var firstReference: CGImage?
+        for member in req.cast {
+            var cg = QualityAnalyzer.referenceImage(for: member.actor)
             if cg == nil, jarvis.models.diffusionModel != nil {
-                progress(0.06, "Generating \(name)'s headshot")
-                _ = await jarvis.generateHeadshots(for: [actor], context: context)
-                cg = QualityAnalyzer.referenceImage(for: actor)
+                progress(0.06, "Generating \(member.name)'s headshot")
+                _ = await jarvis.generateHeadshots(for: [member.actor], context: context)
+                cg = QualityAnalyzer.referenceImage(for: member.actor)
             }
-            guard let source = cg else { throw FilmingError.noPerformer(name) }
-            let plate = await Task.detached(priority: .userInitiated) { PerformerCutout.make(from: source) }.value
-            if !plate.segmented { notes.append("\(name): no person matte found — soft oval matte used.") }
-            if plate.mouth == nil { notes.append("\(name): no face landmarks found — no mouth animation.") }
-            performers.append((name, actor, plate))
+            guard let source = cg else { throw FilmingError.noPerformer(member.name) }
+            if firstReference == nil { firstReference = source }
+            let key = "\(member.actor.uid)|\(member.actor.headshotFile ?? "")|\(member.actor.references.count)|\(source.width)x\(source.height)"
+            let plate: PerformerPlate
+            if let cached = plateCache[key] {
+                plate = cached
+            } else {
+                plate = await Task.detached(priority: .userInitiated) { PerformerCutout.make(from: source) }.value
+                plateCache[key] = plate
+                if plateCache.count > 40 { plateCache.removeAll() }
+            }
+            if plate.mouth == nil { notes.append("\(member.name): no face landmarks found — no mouth animation.") }
+            plates.append(plate)
         }
 
         // 2 · Set.
         var source = options.backdrop
-        if source == .auto { source = jarvis.models.diffusionModel != nil ? .generatedPlate : .cgi }
+        if source == .auto { source = req.backdropImage != nil ? .storyboard : (jarvis.models.diffusionModel != nil ? .generatedPlate : .cgi) }
         var still: CIImage?
         if source == .storyboard {
-            if let img = MediaStore.image(shot.storyboardFile)?.cgImage { still = CIImage(cgImage: img) } else { source = .generatedPlate; notes.append("No storyboard frame — generated a location plate instead.") }
+            if let img = req.backdropImage { still = CIImage(cgImage: img) } else { source = .generatedPlate }
         }
         if source == .generatedPlate {
             progress(0.12, "Building the location (image model)")
-            if let img = await locationPlate(for: shot, production: p, jarvis: jarvis, context: context)?.cgImage {
+            if let prompt = req.platePrompt,
+               let img = await locationPlate(prompt: prompt, cacheKey: req.plateCacheKey ?? prompt, seed: req.seed, jarvis: jarvis, context: context)?.cgImage {
                 still = CIImage(cgImage: img)
             } else {
                 source = .cgi
@@ -250,109 +365,128 @@ enum VirtualProductionStudio {
         var cgi: CGISetBuilder.FrameRenderer?
         if source == .cgi {
             progress(0.15, "Building CGI set: \(set.rawValue)")
-            cgi = CGISetBuilder.FrameRenderer(scene: CGISetBuilder.build(set, seed: shot.seed, night: night))
+            cgi = CGISetBuilder.FrameRenderer(scene: CGISetBuilder.build(set, seed: req.seed, night: night))
             if cgi == nil { throw FilmingError.render("GPU (Metal) rendering is not available on this device.") }
         }
 
-        // 3 · Dialogue.
-        var dialogueURL: URL?
-        if !shot.dialogue.isEmpty, options.voice != .silent, let speaker = performers.first {
-            let consent = ConsentGuard.check(speaker.actor, for: .voice)
-            if !consent.allowed {
-                notes.append("Dialogue audio skipped: \(speaker.name) — \(consent.reason)")
-            } else {
-                progress(0.2, "Recording \(speaker.name)'s line")
-                if options.voice == .best, jarvis.models.voiceCloneModel != nil {
-                    do {
-                        let line = try await VoiceDirector.render(shot.dialogue, actor: speaker.actor, registry: jarvis.models)
-                        dialogueURL = line.url
-                        notes.append("Dialogue: \(speaker.name) — cloned voice (synthetic, labelled).")
-                    } catch {
-                        notes.append("Cloned voice unavailable (\(error.localizedDescription)).")
-                    }
-                }
-                if dialogueURL == nil {
-                    dialogueURL = try? await TableReadPerformer().renderToFile(shot.dialogue, actor: speaker.actor)
-                    if dialogueURL != nil { notes.append("Dialogue: \(speaker.name) — iOS system voice (synthetic).") }
-                }
-            }
-        }
+        // 3 · Dialogue (each line in its speaker's voice, one after another).
         let fps = Int(options.fps)
-        let envelope = dialogueURL.map { AudioEnvelope.perFrame(url: $0, fps: fps) } ?? []
-        let dialogueStart = 0.35
-        let dialogueSeconds = Double(envelope.count) / Double(fps)
-        let seconds = min(maxShotSeconds, max(shot.intendedSeconds, dialogueSeconds + dialogueStart + 0.6, 1.5))
+        struct TimedLine { var speaker: Int; var url: URL; var start: Double; var envelope: [Float] }
+        var timed: [TimedLine] = []
+        var cursor = 0.35
+        if options.voice != .silent {
+            for (n, line) in req.lines.enumerated() where req.cast.indices.contains(line.speaker) && !line.text.isEmpty {
+                let member = req.cast[line.speaker]
+                let consent = ConsentGuard.check(member.actor, for: .voice)
+                guard consent.allowed else { notes.append("\(member.name)'s line skipped — \(consent.reason)"); continue }
+                progress(0.18 + 0.06 * Double(n) / Double(max(1, req.lines.count)), "Recording \(member.name)'s line")
+                var url: URL?
+                if options.voice == .best, jarvis.models.voiceCloneModel != nil {
+                    do { url = try await VoiceDirector.render(line.text, actor: member.actor, registry: jarvis.models).url }
+                    catch { notes.append("\(member.name): cloned voice unavailable (\(error.localizedDescription)).") }
+                }
+                if url == nil { url = try? await TableReadPerformer().renderToFile(line.text, actor: member.actor) }
+                guard let u = url else { continue }
+                let env = AudioEnvelope.perFrame(url: u, fps: fps)
+                timed.append(TimedLine(speaker: line.speaker, url: u, start: cursor, envelope: env))
+                cursor += Double(env.count) / Double(fps) + 0.3
+            }
+            if !timed.isEmpty { notes.append("Dialogue: \(timed.count) line(s), \(options.voice == .best && jarvis.models.voiceCloneModel != nil ? "cloned voices" : "iOS voices") (synthetic, labelled).") }
+        }
+        let seconds = min(maxShotSeconds, max(req.minSeconds, cursor + 0.3, 1.5))
 
-        // 4 · Lighting match: tint performers towards the set's average colour.
-        let ci = CIContext(options: [.cacheIntermediates: false])
-        let move = options.move ?? CameraMove.suggested(for: shot.type)
-        let seed = shot.seed
-        let dof = StagePlanner.depthOfField(shot.type, height: Double(size.height))
+        // 4 · Plates, lighting match, staging.
+        let ci = CIContext(options: [.cacheIntermediates: false, .priorityRequestLow: false])
+        let move = options.move ?? CameraMove.suggested(for: req.shotType)
+        let seed = req.seed
+        let dof = StagePlanner.depthOfField(req.shotType, height: Double(size.height))
         var setStill: CIImage?
+        var subject: CIImage?
         if let s = still {
-            var bg = FootageVFX.aspectFill(s, to: CGSize(width: size.width * 1.16, height: size.height * 1.16))
-                .transformed(by: CGAffineTransform(translationX: -size.width * 0.08, y: -size.height * 0.08))
+            let cover = CGSize(width: size.width * 1.16, height: size.height * 1.16)
+            let shift = CGAffineTransform(translationX: -size.width * 0.08, y: -size.height * 0.08)
+            var bg = FootageVFX.aspectFill(s, to: cover).transformed(by: shift)
+            if req.splitBackdropSubject, let mask = FootageVFX.personMask(for: s, quality: .accurate),
+               averageColor(mask.cropped(to: s.extent), context: ci).0 > 0.02 {
+                // Image-to-video: lift the person off the picture so they move against the background (2.5D parallax).
+                let fullMask = FootageVFX.aspectFill(mask, to: cover).transformed(by: shift)
+                let grown = fullMask.applyingFilter("CIMorphologyMaximum", parameters: [kCIInputRadiusKey: size.height * 0.02]).cropped(to: bg.extent)
+                let smear = bg.clampedToExtent().applyingGaussianBlur(sigma: size.height * 0.05).cropped(to: bg.extent)
+                subject = bg.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: CIImage(color: .clear).cropped(to: bg.extent), kCIInputMaskImageKey: fullMask])
+                bg = smear.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: bg, kCIInputMaskImageKey: grown]).cropped(to: bg.extent)
+                notes.append("Image subject separated for parallax.")
+            }
             if night { bg = bg.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: -0.35]) }
-            if dof > 0 { bg = bg.clampedToExtent().applyingGaussianBlur(sigma: dof).cropped(to: bg.extent) }
+            if dof > 0 && subject == nil { bg = bg.clampedToExtent().applyingGaussianBlur(sigma: dof).cropped(to: bg.extent) }
             setStill = bg
         }
         let probe: CIImage = setStill ?? cgi?.frame(at: 0, size: CGSize(width: 160, height: 90)).map { CIImage(cgImage: $0) } ?? CIImage(color: .gray).cropped(to: rect)
         let avg = averageColor(probe, context: ci)
         func gain(_ c: Double) -> Double { max(0.65, min(1.25, 0.78 + 0.44 * c)) * (night ? 0.85 : 1) }
         let tint = CIVector(x: gain(avg.0), y: gain(avg.1), z: gain(avg.2), w: 0)
-        let slots = StagePlanner.layout(count: performers.count, type: shot.type, canvas: size)
-        let staged: [StagedPerformer] = zip(slots, performers.indices).map { (slot: StageSlot, i: Int) -> StagedPerformer in
-            var plate = performers[i].plate
+        let slots = StagePlanner.layout(count: plates.count, type: req.shotType, canvas: size)
+        let staged: [StagedPerformer] = zip(slots, plates.indices).map { (slot: StageSlot, i: Int) -> StagedPerformer in
+            var plate = plates[i]
             plate.image = plate.image.applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: tint.x, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: tint.y, z: 0, w: 0),
                 "inputBVector": CIVector(x: 0, y: 0, z: tint.z, w: 0)])
-            return StagedPerformer(slot: slot, plate: plate, speaking: i == 0 && !envelope.isEmpty, phase: Double(i) * 1.7)
+            return StagedPerformer(slot: slot, plate: plate, castIndex: i, phase: Double(i) * 1.7)
         }.sorted { $0.slot.z < $1.slot.z }
-        if performers.count > slots.count {
-            notes.append("\(shot.type.rawValue): framed on \(performers.first?.name ?? "the subject"); \(performers.count - slots.count) other character(s) are off-frame.")
+        if plates.count > slots.count {
+            notes.append("\(req.shotType.rawValue): framed on \(req.cast.first?.name ?? "the subject"); \(plates.count - slots.count) other character(s) off-frame.")
+        }
+        // Per-frame mouth openness for each cast member.
+        let frameCount = max(1, Int(seconds * Double(fps)))
+        var mouth = Array(repeating: [Float](repeating: 0, count: frameCount + 1), count: max(1, req.cast.count))
+        for l in timed {
+            let start = Int(l.start * Double(fps))
+            for (k, v) in l.envelope.enumerated() where start + k <= frameCount { mouth[l.speaker][start + k] = v }
         }
 
-        // 5 · Render frames.
-        progress(0.25, "Filming \(shot.code)")
+        // 5 · Film the frames (Core Image → pixel buffers, on the GPU).
+        progress(0.25, "Filming")
         let label = labelImage(size: size)
         let grainSource = CIFilter(name: "CIRandomGenerator")?.outputImage
         let grade = options.grade
         let effects = options.effects
-        let aspect = p.aspect
+        let aspect = options.aspect
         let total = seconds
-        let frameCount = max(1, Int(total * Double(fps)))
         let silent = MediaStore.newURL(in: MediaStore.temp, ext: "mp4")
-        let dialogueOffset = Int(dialogueStart * Double(fps))
-        let shotType = shot.type
-        try await TitleRenderer.writeMovie(to: silent, size: size, seconds: total, fps: options.fps) { u in
-            let i = Int((u * Double(frameCount)).rounded())
+        let shotType = req.shotType
+        let tight = shotType == .closeUp || shotType == .extremeCloseUp || shotType == .reaction
+        let black = CIImage(color: .black).cropped(to: rect)
+        try await TitleRenderer.writeMovieCI(to: silent, size: size, seconds: total, fps: options.fps, context: ci) { i, u in
+            if i % 12 == 0 { let f = 0.25 + 0.6 * u; Task { @MainActor in progress(f, "Filming frame \(i)/\(frameCount)") } }
             let t = u * total
             var frame: CIImage
             if let r = cgi {
                 CGISetBuilder.placeCamera(in: r.scene, move: move, type: shotType, p: u, t: t, seed: seed)
-                frame = r.frame(at: t, size: size).map { CIImage(cgImage: $0) } ?? CIImage(color: .black).cropped(to: rect)
+                frame = r.frame(at: t, size: size).map { CIImage(cgImage: $0) } ?? black
                 if dof > 0 { frame = frame.clampedToExtent().applyingGaussianBlur(sigma: dof).cropped(to: rect) }
             } else if let bg = setStill {
-                frame = bg.transformed(by: StagePlanner.camera(move, p: u, t: t, canvas: size, parallax: 0.55, seed: seed))
-                    .composited(over: CIImage(color: .black).cropped(to: rect)).cropped(to: rect)
+                frame = bg.transformed(by: StagePlanner.camera(move, p: u, t: t, canvas: size, parallax: subject == nil ? 0.55 : 0.45, seed: seed))
+                    .composited(over: black).cropped(to: rect)
+                if let subj = subject {
+                    frame = subj.transformed(by: StagePlanner.camera(move, p: u, t: t, canvas: size, parallax: 1.15, seed: seed))
+                        .composited(over: frame).cropped(to: rect)
+                }
             } else {
-                frame = CIImage(color: .black).cropped(to: rect)
+                frame = black
             }
             for s in staged {
-                let open = s.speaking && i - dialogueOffset >= 0 && i - dialogueOffset < envelope.count ? Double(envelope[i - dialogueOffset]) : 0
+                let open = i < mouth[s.castIndex].count ? Double(mouth[s.castIndex][i]) : 0
                 var img = PerformerCutout.animateMouth(s.plate, openness: open)
                 let breath = 1 + 0.006 * sin(2 * .pi * t / 3.4 + s.phase)
                 let sway = Double(size.width) * 0.003 * sin(2 * .pi * t / 5.2 + s.phase)
                 let scale = s.slot.height / Double(s.plate.size.height)
-                let cam = (shotType == .closeUp || shotType == .extremeCloseUp || shotType == .reaction) ? 1.0 : s.slot.parallax
                 img = img.transformed(by: CGAffineTransform(translationX: -s.plate.size.width / 2, y: 0)
                     .concatenating(CGAffineTransform(scaleX: scale * breath, y: scale * breath * (1 + 0.004 * sin(2 * .pi * t / 3.4 + s.phase))))
                     .concatenating(CGAffineTransform(translationX: s.slot.centerX + sway, y: s.slot.bottom))
-                    .concatenating(StagePlanner.camera(move, p: u, t: t, canvas: size, parallax: cam, seed: seed)))
+                    .concatenating(StagePlanner.camera(move, p: u, t: t, canvas: size, parallax: tight ? 1.0 : s.slot.parallax, seed: seed)))
                 if s.slot.blur > 0 { img = img.applyingGaussianBlur(sigma: s.slot.blur) }
                 if s.slot.dim > 0 { img = img.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: -s.slot.dim * 2]) }
                 if s.slot.bottom > 0 {
-                    let w = s.plate.size.width * scale * 0.45
+                    let w = Double(s.plate.size.width) * scale * 0.45
                     let shadow = VFXLibrary.radial(center: .zero, radius: w, color: CIColor(red: 0, green: 0, blue: 0, alpha: 0.5),
                                                    extent: CGRect(x: -w, y: -w, width: w * 2, height: w * 2))
                         .transformed(by: CGAffineTransform(scaleX: 1, y: 0.16).concatenating(CGAffineTransform(translationX: s.slot.centerX, y: s.slot.bottom + s.slot.height * 0.02)))
@@ -371,19 +505,18 @@ enum VirtualProductionStudio {
                 frame = grain.composited(over: frame)
             }
             if let label { frame = label.composited(over: frame) }
-            return ci.createCGImage(frame.cropped(to: rect), from: rect)
+            return frame.cropped(to: rect)
         }
 
         // 6 · Sound: dialogue + ambience + SFX.
-        progress(0.85, "Mixing dialogue, ambience and sound effects")
-        var tracks: [AudioMux.Track] = []
-        if let d = dialogueURL { tracks.append(.init(url: d, start: dialogueStart, volume: 1)) }
+        progress(0.88, "Mixing dialogue, ambience and sound effects")
+        var tracks: [AudioMux.Track] = timed.map { .init(url: $0.url, start: $0.start, volume: 1) }
         let ambience = options.ambience ?? (options.autoAmbience ? suggestedAmbience(text) : nil)
         var temps: [URL] = [silent]
         if let amb = ambience {
             let u = MediaStore.newURL(in: MediaStore.temp, ext: "m4a")
             try? ProceduralAudio.render(amb, seconds: total + 0.5, to: u)
-            tracks.append(.init(url: u, start: 0, volume: dialogueURL == nil ? 0.55 : 0.28, loop: true))
+            tracks.append(.init(url: u, start: 0, volume: timed.isEmpty ? 0.55 : 0.28, loop: true))
             temps.append(u)
             notes.append("Ambience: \(amb.rawValue) (procedural).")
         }
@@ -399,44 +532,15 @@ enum VirtualProductionStudio {
         try await AudioMux.mux(video: silent, tracks: tracks, to: out)
         for u in temps { try? FileManager.default.removeItem(at: u) }
 
-        // 7 · The take.
-        let setNote = cgi != nil ? "CGI set: \(set.rawValue)" : (source == .storyboard ? "Set: storyboard frame" : "Set: generated location plate")
-        notes.insert(setNote + " · camera: \(move.rawValue)", at: 0)
-        let take = Take(number: (shot.takes.map(\.number).max() ?? 0) + 1, mediaFile: MediaStore.relative(out), kind: .virtualProduction)
-        take.shot = shot
-        take.outPoint = total
-        take.directorNote = "Virtual production render (2.5D performers + \(cgi != nil ? "3D CGI" : "generated") set). " + notes.joined(separator: " ")
-        context.insert(take)
-        if shot.approvedTake == nil { shot.status = ShotStatus.rendered.rawValue }
-        try? context.save()
-        progress(0.95, "Checking identity consistency")
-        let ref = performers.first.flatMap { QualityAnalyzer.referenceImage(for: $0.actor) }
-        var q = await QualityAnalyzer.analyze(videoURL: out, reference: ref)
-        q.notes.append("Virtual production render — not live-action footage.")
-        take.quality = q
-        try? context.save()
-        progress(1, "Filmed \(shot.code)")
-        return FilmingResult(take: take, url: out, seconds: total, notes: notes)
-    }
-
-    /// Films every shot of a scene in order. Stops at the first consent blocker.
-    static func filmScene(_ scene: SceneItem, production p: Production, base: FilmingOptions? = nil, onlyUnfilmed: Bool = true,
-                          jarvis: JarvisDirector, context: ModelContext, progress: @escaping (Double, String) -> Void = { _, _ in }) async throws -> [FilmingResult] {
-        let shots = scene.sortedShots.filter { !onlyUnfilmed || $0.takes.allSatisfy { !$0.kind.isLiveAction && $0.kind != .virtualProduction } }
-        var results: [FilmingResult] = []
-        for (i, shot) in shots.enumerated() {
-            var o = FilmingOptions.suggested(for: shot)
-            if let base {
-                o.backdrop = base.backdrop; o.outputHeight = base.outputHeight; o.voice = base.voice
-                if base.cgiSet != nil { o.cgiSet = base.cgiSet }
-                if !base.effects.isEmpty { o.effects = base.effects }
-            }
-            let r = try await film(shot: shot, production: p, options: o, jarvis: jarvis, context: context) { f, s in
-                progress((Double(i) + f) / Double(max(1, shots.count)), "\(shot.code): \(s)")
-            }
-            results.append(r)
+        let setDescription: String
+        switch source {
+        case .cgi: setDescription = "CGI set: \(set.rawValue)"
+        case .storyboard: setDescription = subject != nil ? "your image, animated in 2.5D" : "set: supplied image"
+        default: setDescription = "generated location"
         }
-        return results
+        progress(1, "Done")
+        return VPRender(url: out, seconds: total, notes: ["\(setDescription) · camera: \(move.rawValue)"] + notes,
+                        setDescription: setDescription, reference: firstReference)
     }
 
     // MARK: Helpers
@@ -453,14 +557,13 @@ enum VirtualProductionStudio {
         return .room
     }
 
-    /// One location plate per scene + framing, cached so every shot of the scene shares the same set (continuity).
-    static func locationPlate(for shot: Shot, production p: Production, jarvis: JarvisDirector, context: ModelContext) async -> UIImage? {
-        let wide = shot.type == .establishing || shot.type == .wide
-        let key = stableHash("\(p.title)|\(shot.scene?.heading ?? shot.locationName)|\(shot.scene?.timeOfDay ?? "")|\(wide ? "wide" : "mid")")
+    /// One location per cache key (e.g. per scene + framing), so every shot of the scene shares the same set (continuity).
+    static func locationPlate(prompt: String, cacheKey: String, seed: Int, jarvis: JarvisDirector, context: ModelContext) async -> UIImage? {
+        let key = stableHash(cacheKey)
         let rel = "Images/vp-set-\(key).jpg"
         if let cached = MediaStore.image(rel) { return cached }
         guard jarvis.models.diffusionModel != nil else { return nil }
-        let (img, _) = await jarvis.generateImage(prompt: PromptBuilder.locationPlate(scene: shot.scene, shot: shot),
+        let (img, _) = await jarvis.generateImage(prompt: prompt,
                                                   negative: PromptBuilder.liveActionNegative + ", people, person, man, woman, child, face, crowd, figure",
                                                   seed: UInt32(truncatingIfNeeded: key % 4_000_000_000), context: context)
         if let img, let data = img.jpegData(compressionQuality: 0.92) {

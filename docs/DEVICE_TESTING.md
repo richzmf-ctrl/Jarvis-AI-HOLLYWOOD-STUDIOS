@@ -31,3 +31,7 @@ Run these after installing the signed IPA. Use airplane mode for steps marked �
 24. ✈︎ Film a live-action take, then use *VFX…* on it: green-screen key or *Replace background*, slow motion 50 %, rain. This produces a new *Transformed Footage* take, and the original stays unchanged.
 25. ✈︎ Studio › VFX & CGI Studio: render a preview of each set; audition sound effects. Audio Studio › add SFX to the library.
 26. ✈︎ Revoke likeness consent on a real-person actor cast in a shot → *Film this shot* is blocked.
+27. ✈︎ Talent › Demo Actors › generate all headshots. After the first image (first launch also warms up the model), each headshot should take seconds, not minutes; the status shows the time per image.
+28. ✈︎ Film tab › Text → Video, production *Synchronised Motion*: type `Night pool, slow push in. @` and pick Beau and Oliver from the chips. Add `@Beau: You can't beat me.` and `@Oliver: Watch me.` → *Film it*. Both characters appear, each speaker's mouth moves on their own line, and the clip is saved in *Your clips*.
+29. ✈︎ Film tab › Image → Video: choose a photo of a person → *Animate the person* → the person moves against the background; add `@Maya` → Maya joins the shot.
+30. ✈︎ Film tab › Screenplay → Movie on a production with a screenplay → *Make the movie* → ZMF+ plays the exported cut, labelled virtual production. Turn on *Automatically film every new screenplay*, generate a screenplay, and the movie is made when it finishes.

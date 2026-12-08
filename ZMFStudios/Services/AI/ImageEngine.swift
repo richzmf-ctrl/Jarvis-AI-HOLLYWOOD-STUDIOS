@@ -10,8 +10,16 @@ import StableDiffusion
 final class DiffusionImageEngine: @unchecked Sendable {
     let modelFolder: URL
     private var pipeline: StableDiffusionPipeline?
+    private let lock = NSLock()
 
     init(modelFolder: URL) { self.modelFolder = modelFolder }
+
+    /// Read without the lock so the UI never waits on a running generation.
+    private(set) var isLoaded = false
+
+    /// Devices with ≥ 6 GB (iPhone 15 Pro / 16 Pro) keep every sub-model resident between images. That removes the
+    /// multi-second unload/reload of the text encoder, U-Net and decoder that `reduceMemory` costs on every image.
+    static var keepResident: Bool { ProcessInfo.processInfo.physicalMemory >= 6 * 1_073_741_824 }
 
     static func validate(folder: URL) -> (ok: Bool, missing: [String], supportsImageToImage: Bool) {
         let fm = FileManager.default
@@ -25,25 +33,34 @@ final class DiffusionImageEngine: @unchecked Sendable {
     }
 
     func load() throws {
+        lock.lock(); defer { lock.unlock() }
+        try loadLocked()
+    }
+
+    private func loadLocked() throws {
         guard pipeline == nil else { return }
         let config = MLModelConfiguration()
         config.computeUnits = .cpuAndNeuralEngine
         let p = try StableDiffusionPipeline(resourcesAt: modelFolder, controlNet: [], configuration: config,
-                                            disableSafety: false, reduceMemory: true)
+                                            disableSafety: false, reduceMemory: !Self.keepResident)
         try p.loadResources()
         pipeline = p
+        isLoaded = true
     }
 
     func unload() {
+        lock.lock(); defer { lock.unlock() }
         pipeline?.unloadResources()
         pipeline = nil
+        isLoaded = false
     }
 
     /// Generates real images on the Neural Engine. Returns nil entries for images rejected by the safety checker.
     func generate(prompt: String, negativePrompt: String, steps: Int, seed: UInt32, guidance: Float = 7.5,
                   startingImage: CGImage? = nil, strength: Float = 0.6,
                   progress: @escaping (Int, Int) -> Bool) throws -> [CGImage] {
-        try load()
+        lock.lock(); defer { lock.unlock() }
+        try loadLocked()
         guard let pipeline else { throw LanguageEngineError.unavailable("Diffusion pipeline not loaded") }
         var cfg = StableDiffusionPipeline.Configuration(prompt: prompt)
         cfg.negativePrompt = negativePrompt

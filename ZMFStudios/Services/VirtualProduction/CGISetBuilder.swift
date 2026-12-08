@@ -277,7 +277,7 @@ enum CGISetBuilder {
             self.scene = scene
         }
         func frame(at t: Double, size: CGSize) -> CGImage? {
-            renderer.snapshot(atTime: t, with: size, antialiasingMode: .multisampling4X).cgImage
+            renderer.snapshot(atTime: t, with: size, antialiasingMode: .multisampling2X).cgImage
         }
     }
 

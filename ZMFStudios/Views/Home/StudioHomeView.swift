@@ -99,6 +99,7 @@ struct StudioHomeView: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: "Departments")
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                dept("Production Library", "books.vertical", ProductionLibraryView())
                 dept("Model Manager", "cpu", ModelManagerView())
                 dept("Capability Report", "checkmark.shield", CapabilityReportView())
                 dept("Production Queue", "list.bullet.rectangle", JobQueueView())

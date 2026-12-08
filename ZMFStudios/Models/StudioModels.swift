@@ -37,7 +37,7 @@ enum PerformanceProfile: String, CaseIterable, Identifiable, Codable {
         case .cinema: return "Highest verified quality the installed models support. Hot and slow."
         }
     }
-    var diffusionSteps: Int { switch self { case .eco: 12; case .balanced: 20; case .cinema: 30 } }
+    var diffusionSteps: Int { switch self { case .eco: 10; case .balanced: 15; case .cinema: 25 } } // DPM-Solver++: 15 steps ≈ 25 classic steps
     var previewHeight: Int { switch self { case .eco: 540; case .balanced: 720; case .cinema: 1080 } }
     var maxResponseTokens: Int { switch self { case .eco: 600; case .balanced: 1000; case .cinema: 1500 } }
 }

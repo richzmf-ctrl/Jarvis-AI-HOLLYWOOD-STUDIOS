@@ -61,3 +61,14 @@ Nothing below is marked passed unless the CI run verifies it.
 | testStageLayoutFollowsShotGrammar | Close-up, over-the-shoulder and wide staging; camera parallax |
 | testCGISetsBuildWithACamera, testCGIRendersAFrameWhenMetalIsAvailable | All 8 SceneKit sets build; GPU frame render (skipped only if the simulator has no Metal) |
 | testSoundEffectsAreDeterministicAndNormalised, testSoundEffectRendersAudioFile, testSuggestionsFollowTheScript | SFX synthesis and script-driven suggestions |
+
+## Film tab tests (`ZMFStudiosTests/FilmStudioTests.swift`)
+| Test | Covers |
+|---|---|
+| testMentionsResolveToCharactersAndDialogue | @mentions → CHARACTER cast, `@Name: line` dialogue per speaker, uncast/unknown reported, camera/night/framing parsed, no people in set prompts |
+| testMentionWithoutProductionUsesActors, testMentionAutocomplete | Actor mentions for quick clips; autocomplete chips |
+| testImageToVideoWithMentionedCharacter | Photo → 540p video with a mentioned character, saved to the clip library |
+| testTextToVideoOnACGISet | Prompt → CGI set + cast + suggested VFX (skipped only without Metal) |
+| testConsentStillGuardsMentions | Mentioning a real likeness without consent cannot be filmed |
+| testFastFrameWriterProducesExactLength | GPU frame writer: exact duration and size |
+| testFasterImageDefaults | 15-step Balanced diffusion, 24 fps filming |

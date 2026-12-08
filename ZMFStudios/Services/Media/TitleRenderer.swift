@@ -74,6 +74,43 @@ enum TitleRenderer {
         if writer.status != .completed { throw writer.error ?? NSError(domain: "ZMF", code: 2) }
     }
 
+    /// Fast path for GPU-composited frames: Core Image renders each frame straight into the encoder's pixel buffer
+    /// (no CGImage round trip, no CPU redraw). `frame(index, progress)` returns a frame with its extent at the origin.
+    static func writeMovieCI(to url: URL, size: CGSize, seconds: Double, fps: Int32 = 24, context: CIContext,
+                             frame: (Int, Double) -> CIImage?) async throws {
+        try? FileManager.default.removeItem(at: url)
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+        let w = Int(size.width) / 2 * 2, h = Int(size.height) / 2 * 2
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: w, AVVideoHeightKey: h,
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: w * h * 6, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel],
+        ])
+        input.expectsMediaDataInRealTime = false
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: w, kCVPixelBufferHeightKey as String: h,
+            kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
+        ])
+        writer.add(input)
+        guard writer.startWriting() else { throw writer.error ?? NSError(domain: "ZMF", code: 1) }
+        writer.startSession(atSourceTime: .zero)
+        let total = max(1, Int(seconds * Double(fps)))
+        let bounds = CGRect(x: 0, y: 0, width: w, height: h)
+        let space = CGColorSpaceCreateDeviceRGB()
+        for i in 0..<total {
+            try Task.checkCancellation()
+            while !input.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 1_000_000) }
+            guard let pool = adaptor.pixelBufferPool else { break }
+            var pb: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pb)
+            guard let buffer = pb, let img = frame(i, Double(i) / Double(total)) else { continue }
+            context.render(img.cropped(to: bounds), to: buffer, bounds: bounds, colorSpace: space)
+            adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: fps))
+        }
+        input.markAsFinished()
+        await writer.finishWriting()
+        if writer.status != .completed { throw writer.error ?? NSError(domain: "ZMF", code: 2) }
+    }
+
     static func renderCard(_ card: Card, size: CGSize) async throws -> URL {
         let url = MediaStore.newURL(in: MediaStore.temp, ext: "mp4")
         // Pre-render a few alpha steps to keep it fast.

@@ -181,6 +181,14 @@ struct AudioStudioView: View {
                 }
                 if busy { ProgressView() }
             }
+            Section("Sound effects (synthesised on-device)") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140))]) {
+                    ForEach(SoundEffects.Effect.allCases) { e in
+                        Button(e.rawValue) { makeSFX(e) }.buttonStyle(.bordered).tint(ZMF.gold).disabled(busy)
+                    }
+                }
+                Text("Adds the effect to your library (Sound Effects / Crowd layer). Audition any effect in the VFX & CGI Studio.").font(ZMF.label(11)).foregroundStyle(ZMF.muted)
+            }
             Section("Import licensed music / SFX") {
                 Button { importing = true } label: { Label("Import audio file", systemImage: "music.note") }
                 Text("Use original, licensed or your own audio. AI music generation is not enabled: no verified local model.").font(ZMF.label(11)).foregroundStyle(ZMF.muted)
@@ -215,6 +223,18 @@ struct AudioStudioView: View {
             try? ProceduralAudio.render(p, seconds: secs, to: url)
             await MainActor.run {
                 context.insert(AudioAsset(name: p.rawValue, layer: p.layer, fileName: MediaStore.relative(url), duration: secs, origin: "Procedural (generated on device)"))
+                busy = false
+            }
+        }
+    }
+
+    private func makeSFX(_ e: SoundEffects.Effect) {
+        busy = true
+        Task.detached {
+            let url = MediaStore.newURL(in: MediaStore.audio, ext: "m4a")
+            try? SoundEffects.render(e, to: url)
+            await MainActor.run {
+                context.insert(AudioAsset(name: e.rawValue, layer: e.layer, fileName: MediaStore.relative(url), duration: e.defaultSeconds, origin: "Procedural SFX (generated on device)"))
                 busy = false
             }
         }

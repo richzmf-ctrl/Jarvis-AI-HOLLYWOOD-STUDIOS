@@ -6,21 +6,34 @@ import AVKit
 struct SceneBoardView: View {
     @Bindable var production: Production
     @Environment(\.modelContext) private var context
+    @Environment(JarvisDirector.self) private var jarvis
     @Query private var wardrobe: [WardrobeItem]
+    @State private var filming = false
+    @State private var filmProgress = 0.0
+    @State private var filmStatus: String?
     var body: some View {
         List {
             Section {
                 let shots = production.allShots
                 LabeledValue(label: "Shots", value: "\(shots.count)")
                 LabeledValue(label: "Live-action approved", value: "\(shots.filter { $0.approvedTake?.kind.isLiveAction == true }.count)")
+                LabeledValue(label: "Virtual production renders", value: "\(shots.filter { s in !s.takes.contains { $0.kind.isLiveAction } && s.takes.contains { $0.kind == .virtualProduction } }.count)")
                 LabeledValue(label: "Motion previews only", value: "\(shots.filter { $0.approvedTake == nil && $0.takes.contains { $0.kind == .motionPreview } }.count)")
                 Button("Plan shots for unplanned scenes") { _ = ShotPlanner.planProduction(production, context: context, wardrobe: wardrobe) }
-                Text("Live-action shots come from your camera or imported footage. No on-device model can generate photorealistic video of performances yet — ZMF never labels previews as filmed footage.").font(ZMF.label(11)).foregroundStyle(ZMF.muted)
+                Button(filming ? "Filming…" : "Film all unfilmed shots on the virtual stage") { film(production.sortedEpisodes.flatMap(\.sortedScenes)) }
+                    .disabled(filming || shots.isEmpty)
+                if filming { ProgressView(value: filmProgress).tint(ZMF.gold) }
+                if let filmStatus { Text(filmStatus).font(ZMF.label(11)).foregroundStyle(ZMF.muted) }
+                Text("Virtual production films each shot with its cast characters on a generated or CGI set, with VFX, SFX and dialogue — labelled renders, not photoreal footage. Live-action takes come from your camera or imported footage; ZMF never labels renders or previews as filmed footage.").font(ZMF.label(11)).foregroundStyle(ZMF.muted)
             }
             ForEach(production.sortedEpisodes) { ep in
                 ForEach(ep.sortedScenes) { scene in
                     Section("\(ep.code) Sc.\(scene.number) · \(scene.heading)") {
                         if ShotPlanner.isSwimming(scene) { Label("Swimming scene — demanding (water, motion, contact). Extra review required.", systemImage: "drop.triangle").font(ZMF.label(11)).foregroundStyle(ZMF.warning) }
+                        if !scene.shots.isEmpty {
+                            Button { film([scene]) } label: { Label("Film scene \(scene.number) on the virtual stage", systemImage: "film.stack") }
+                                .font(ZMF.label(12)).foregroundStyle(ZMF.gold).disabled(filming)
+                        }
                         ForEach(scene.sortedShots) { shot in
                             NavigationLink { ShotDetailView(shot: shot, production: production) } label: { ShotRow(shot: shot) }
                         }
@@ -29,6 +42,26 @@ struct SceneBoardView: View {
             }
         }
         .zmfScreen().navigationTitle("Scenes & Shots")
+    }
+
+    private func film(_ scenes: [SceneItem]) {
+        filming = true; filmProgress = 0; filmStatus = nil
+        Task {
+            var count = 0
+            do {
+                for (i, scene) in scenes.enumerated() {
+                    let r = try await VirtualProductionStudio.filmScene(scene, production: production, jarvis: jarvis, context: context) { f, s in
+                        Task { @MainActor in filmProgress = (Double(i) + f) / Double(max(1, scenes.count)); filmStatus = s }
+                    }
+                    count += r.count
+                }
+                filmStatus = count == 0 ? "Every shot already has footage or a render." : "Filmed \(count) shot(s) on the virtual stage. Review and approve takes in each shot."
+                if count > 0 { Haptics.success() }
+            } catch {
+                filmStatus = "Stopped after \(count) shot(s): \(error.localizedDescription)"
+            }
+            filming = false
+        }
     }
 }
 
@@ -66,6 +99,8 @@ struct ShotDetailView: View {
     @State private var busy = false
     @State private var note = ""
     @State private var playing: Take?
+    @State private var filmingShot = false
+    @State private var vfxTake: Take?
 
     var body: some View {
         List {
@@ -87,7 +122,12 @@ struct ShotDetailView: View {
                 Button(busy ? "Working…" : "Generate storyboard frame") { storyboard() }.disabled(busy)
                 Button("Render motion preview (labelled, not footage)") { motionPreview() }.disabled(busy || shot.storyboardFile == nil)
             }
-            Section("Live-action takes") {
+            Section("Virtual production") {
+                Button { filmingShot = true } label: { Label("Film this shot with the cast", systemImage: "video.badge.waveform") }
+                Text("Renders \(shot.actorNames.isEmpty ? "the set" : shot.actorNames.joined(separator: ", ")) on a generated or CGI set with camera move, VFX, SFX and dialogue. Labelled as a render, never as live action.")
+                    .font(ZMF.label(10)).foregroundStyle(ZMF.muted)
+            }
+            Section("Takes") {
                 Button { capturing = true } label: { Label("Film take with camera", systemImage: "video") }
                 PhotosPicker(selection: $pickerItem, matching: .videos) { Label("Import live-action footage", systemImage: "film") }
                 ForEach(shot.takes.sorted { $0.number < $1.number }) { t in
@@ -96,7 +136,7 @@ struct ShotDetailView: View {
                             Button { playing = t } label: { VideoThumbnail(file: t.mediaFile).frame(width: 110, height: 62).clipShape(RoundedRectangle(cornerRadius: 8)) }.buttonStyle(.plain)
                             VStack(alignment: .leading) {
                                 Text("Take \(t.number)").foregroundStyle(.white)
-                                StatusPill(text: t.kind.rawValue, color: t.kind.isLiveAction ? ZMF.success : ZMF.warning)
+                                StatusPill(text: t.kind.rawValue, color: t.kind.isLiveAction ? ZMF.success : (t.kind == .virtualProduction ? ZMF.gold : ZMF.warning))
                                 if t.approved { StatusPill(text: "Approved", color: ZMF.gold) }
                             }
                         }
@@ -114,6 +154,7 @@ struct ShotDetailView: View {
                         HStack(spacing: 16) {
                             Button(t.approved ? "Unapprove" : "Approve") { approve(t) }
                             Button(t.blooperCandidate ? "In blooper reel ✓" : "Blooper reel") { t.blooperCandidate.toggle() }
+                            if t.kind.coversShot { Button("VFX…") { vfxTake = t } }
                         }
                         .buttonStyle(.borderless).font(ZMF.label(12)).foregroundStyle(ZMF.gold)
                     }
@@ -126,6 +167,8 @@ struct ShotDetailView: View {
             if let status { Section { Text(status).font(ZMF.label(12)).foregroundStyle(ZMF.muted) } }
         }
         .zmfScreen().navigationTitle(shot.code)
+        .sheet(isPresented: $filmingShot) { FilmShotSheet(shot: shot, production: production) }
+        .sheet(item: $vfxTake) { t in FootageVFXSheet(take: t, shot: shot) }
         .fullScreenCover(isPresented: $capturing) { CameraCapture(mode: .video, onVideo: { addTake($0, kind: .filmedFootage) }).ignoresSafeArea() }
         .fullScreenCover(item: $playing) { t in
             if let url = MediaStore.url(t.mediaFile) {

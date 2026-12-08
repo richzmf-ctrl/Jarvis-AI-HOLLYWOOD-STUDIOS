@@ -106,6 +106,7 @@ struct StudioHomeView: View {
                 dept("World Studio", "globe.europe.africa", WorldStudioView())
                 dept("Wardrobe & Makeup", "tshirt", WardrobeView())
                 dept("Audio Studio", "waveform.circle", AudioStudioView())
+                dept("VFX & CGI Studio", "sparkles.tv", VFXStudioView())
                 dept("Awards & Festivals", "trophy", AwardsView())
                 dept("Production Calendar", "calendar", ProductionCalendarView())
                 dept("Infinite Omniverse", "circle.hexagongrid", OmniverseHubView())

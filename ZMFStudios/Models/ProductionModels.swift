@@ -226,6 +226,7 @@ enum ShotStatus: String, Codable, CaseIterable {
     case planned = "Planned"
     case storyboarded = "Storyboarded"
     case previewOnly = "Motion Preview Only"
+    case rendered = "Virtual Production Render"
     case footageReady = "Live-Action Footage"
     case approved = "Approved"
 }
@@ -271,7 +272,12 @@ enum TakeMediaKind: String, Codable, CaseIterable {
     case generatedStill = "Generated Still"
     case motionPreview = "Motion Preview (not filmed)"
     case storyboard = "Storyboard"
+    /// Filmed on ZMF's virtual stage: cast performers (2.5D, from approved references) on a generated or CGI set,
+    /// with VFX/SFX and dialogue. Real rendered video — but never counted or labelled as live-action footage.
+    case virtualProduction = "Virtual Production Render"
     var isLiveAction: Bool { self == .filmedFootage || self == .importedFootage || self == .transformedFootage }
+    /// Counts as coverage for a complete cut (live action or a rendered virtual-production take).
+    var coversShot: Bool { isLiveAction || self == .virtualProduction }
 }
 
 @Model
@@ -353,6 +359,7 @@ final class CutVersion {
     var liveActionShots: Int = 0
     var previewShots: Int = 0
     var missingShots: Int = 0
+    var renderedShots: Int = 0
     var approved: Bool = false
     var production: Production?
 
@@ -361,7 +368,14 @@ final class CutVersion {
         self.kind = kind
         self.fileName = fileName
     }
-    var isCompleteLiveAction: Bool { previewShots == 0 && missingShots == 0 && liveActionShots > 0 }
+    var isCompleteLiveAction: Bool { previewShots == 0 && missingShots == 0 && renderedShots == 0 && liveActionShots > 0 }
+    /// Every shot covered by live action or a rendered virtual-production take.
+    var isComplete: Bool { previewShots == 0 && missingShots == 0 && liveActionShots + renderedShots > 0 }
+    var coverageLabel: String {
+        if isCompleteLiveAction { return "Complete live action" }
+        if isComplete { return "Complete · \(liveActionShots) live-action, \(renderedShots) virtual-production rendered" }
+        return "Incomplete: \(previewShots) previews, \(missingShots) unfilmed"
+    }
 }
 
 // MARK: - Books

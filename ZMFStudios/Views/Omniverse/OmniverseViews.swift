@@ -128,10 +128,11 @@ struct SlateRow: View {
         }
     }
     func progressText(_ p: Production) -> String {
-        if p.finalCutIsComplete { return "Released · complete live-action cut" }
+        if p.finalCutIsComplete { return p.finalCutReport.contains("VIRTUAL PRODUCTION") ? "Complete cut · virtual production (rendered)" : "Released · complete live-action cut" }
         let shots = p.allShots
         let live = shots.filter { s in s.takes.contains { $0.kind.isLiveAction } }.count
-        return "\(p.productionStatus.rawValue) · \(live)/\(shots.count) shots filmed"
+        let rendered = shots.filter { s in !s.takes.contains { $0.kind.isLiveAction } && s.takes.contains { $0.kind == .virtualProduction } }.count
+        return "\(p.productionStatus.rawValue) · \(live)/\(shots.count) live-action" + (rendered > 0 ? " · \(rendered) virtual-production" : "")
     }
 }
 

@@ -46,8 +46,8 @@ enum AutonomousCapability: Int, CaseIterable, Identifiable {
         switch self {
         case .ideas, .screenplays: return "Apple on-device Foundation Model when available; otherwise the rule-based Structured Draft Engine (labelled, not AI)."
         case .storyboards, .promo: return "Bundled Core ML Stable Diffusion on the Neural Engine — stills and posters only."
-        case .rendering: return "Local stills, title cards, cloned-voice temp dialogue. No video generation model runs on iPhone, so no footage is invented."
-        case .editing: return "Assembles a cut only when every shot has real filmed/imported footage. Otherwise it stays In Development."
+        case .rendering: return "Films shots on the ZMF virtual stage: cast performers (2.5D, from approved references), generated or CGI sets, VFX, SFX and cloned-voice dialogue — real video, labelled as virtual-production renders. No photoreal video model runs on iPhone, so no live-action footage is invented."
+        case .editing: return "Assembles cuts that report exactly how many shots are live action and how many are virtual-production renders. Shots with neither stay slates."
         case .evaluation: return "Measured image/audio quality (Vision, signal analysis) — separate from XP."
         case .zmfPlus: return "Listed as In Development with storyboards and poster; never shown as a finished film without footage."
         case .fictionalActors: return "Original fictional actors only (no real-person likeness)."
@@ -62,7 +62,7 @@ enum AutonomousStage: Int, CaseIterable {
     case idea = 0, cast, register, screenplay, continuity, schedule, storyboards, promo, evaluate, list, expand
     var title: String {
         ["Develop idea & genre", "Characters, actors & casting", "Omniverse registration", "Screenplay", "Continuity check",
-         "Production schedule (shot plan)", "Storyboards", "Poster & promotional still", "Evaluate & career XP", "Register in ZMF+", "Expand: sequels, phases, crossovers"][rawValue]
+         "Production schedule (shot plan)", "Storyboards & virtual-production filming", "Poster & promotional still", "Evaluate & career XP", "Register in ZMF+", "Expand: sequels, phases, crossovers"][rawValue]
     }
 }
 
@@ -215,6 +215,7 @@ final class AutonomousStudio {
             note("\(p.title): \(n) shots scheduled.")
         case .storyboards:
             proceed = await storyboard(p, ctx)
+            if proceed { proceed = await filmVirtual(p, ctx) }
         case .promo:
             await poster(p, ctx)
         case .evaluate:
@@ -223,10 +224,13 @@ final class AutonomousStudio {
             // Honest status: without filmed footage it is In Development, never "released".
             let shots = p.allShots
             let live = shots.filter { s in s.takes.contains { $0.kind.isLiveAction } }
+            let covered = shots.filter { s in s.takes.contains { $0.kind.coversShot } }
             if !shots.isEmpty && live.count == shots.count {
                 note("\(p.title): every shot has real footage — ready for the editor to assemble a cut.")
+            } else if !shots.isEmpty && covered.count == shots.count {
+                note("\(p.title): every shot is covered (\(live.count) live-action, \(covered.count - live.count) virtual-production renders) — ready for a labelled virtual-production cut.")
             } else {
-                note("\(p.title) listed in ZMF+ as In Development (\(live.count)/\(shots.count) shots have real footage). No finished film is claimed.")
+                note("\(p.title) listed in ZMF+ as In Development (\(live.count) live-action + \(covered.count - live.count) rendered of \(shots.count) shots). No finished film is claimed.")
             }
         case .expand:
             expand(after: p, ctx)
@@ -346,6 +350,31 @@ final class AutonomousStudio {
             } else { note("Storyboard: \(msg)"); return msg.contains("safety") }
         }
         note("\(p.title): storyboards generated on-device.")
+        return true
+    }
+
+    /// Shots filmed on the virtual stage per production (0 = off). Stored separately so existing settings keep decoding.
+    nonisolated static let virtualShotsKey = "zmf.autonomous.virtualShots"
+    var virtualShotsPerProduction: Int {
+        get { UserDefaults.standard.object(forKey: Self.virtualShotsKey) as? Int ?? 4 }
+        set { UserDefaults.standard.set(newValue, forKey: Self.virtualShotsKey) }
+    }
+
+    func filmVirtual(_ p: Production, _ ctx: ModelContext) async -> Bool {
+        guard let jarvis, virtualShotsPerProduction > 0 else { return true }
+        let todo = p.allShots.filter { s in !s.takes.contains { $0.kind.coversShot } }.prefix(virtualShotsPerProduction)
+        var filmed = 0
+        for shot in todo {
+            if blockReason() != nil { return false }
+            guard VirtualProductionStudio.blockers(for: shot, in: p).isEmpty else { continue }
+            do {
+                _ = try await VirtualProductionStudio.film(shot: shot, production: p, options: FilmingOptions.suggested(for: shot), jarvis: jarvis, context: ctx)
+                filmed += 1
+            } catch {
+                note("\(shot.code): \(error.localizedDescription)")
+            }
+        }
+        if filmed > 0 { note("\(p.title): filmed \(filmed) shot(s) on the virtual stage (labelled renders, awaiting director approval).") }
         return true
     }
 

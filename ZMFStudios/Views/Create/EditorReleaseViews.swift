@@ -41,8 +41,9 @@ struct EditorView: View {
                             Text(c.label).font(ZMF.label(11)).foregroundStyle(.white)
                             Spacer()
                             Text(String(format: "%.1fs", c.duration)).font(ZMF.label(10)).foregroundStyle(ZMF.muted)
-                            StatusPill(text: c.kind == "Title" ? "Title" : (TakeMediaKind(rawValue: c.kind)?.isLiveAction == true ? "Live" : "Preview"),
-                                       color: TakeMediaKind(rawValue: c.kind)?.isLiveAction == true ? ZMF.success : ZMF.gold)
+                            let k = TakeMediaKind(rawValue: c.kind)
+                            StatusPill(text: c.kind == "Title" ? "Title" : (k?.isLiveAction == true ? "Live" : (k == .virtualProduction ? "Rendered" : "Preview")),
+                                       color: k?.isLiveAction == true ? ZMF.success : (k == .virtualProduction ? ZMF.gold : ZMF.warning))
                         }
                     }
                     .onMove { from, to in assembly?.timeline.clips.move(fromOffsets: from, toOffset: to) }
@@ -84,9 +85,9 @@ struct EditorView: View {
                 ForEach(production.cuts.sorted { $0.createdAt > $1.createdAt }) { c in
                     VStack(alignment: .leading) {
                         Text(c.name).foregroundStyle(.white)
-                        Text("\(RuntimeEstimator.format(c.durationSeconds)) · \(c.isCompleteLiveAction ? "Complete live action" : "Incomplete: \(c.previewShots) previews, \(c.missingShots) unfilmed")").font(ZMF.label(11)).foregroundStyle(c.isCompleteLiveAction ? ZMF.success : ZMF.warning)
+                        Text("\(RuntimeEstimator.format(c.durationSeconds)) · \(c.coverageLabel)").font(ZMF.label(11)).foregroundStyle(c.isComplete ? ZMF.success : ZMF.warning)
                         HStack {
-                            Button("Set as feature presentation") { production.finalCutFile = c.fileName; production.finalCutIsComplete = c.isCompleteLiveAction }
+                            Button("Set as feature presentation") { production.finalCutFile = c.fileName; production.finalCutIsComplete = c.isComplete }
                             if let url = MediaStore.url(c.fileName) { ShareLink(item: url) { Image(systemName: "square.and.arrow.up") } }
                         }
                         .buttonStyle(.borderless).font(ZMF.label(11)).foregroundStyle(ZMF.gold)
@@ -144,6 +145,7 @@ struct EditorView: View {
                 cut.liveActionShots = a.liveActionShots
                 cut.previewShots = a.previewShots
                 cut.missingShots = a.missingShots
+                cut.renderedShots = a.renderedShots
                 cut.production = production
                 context.insert(cut)
                 production.finalCutFile = cut.fileName

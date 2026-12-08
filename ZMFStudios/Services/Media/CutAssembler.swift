@@ -1,20 +1,32 @@
 import Foundation
 import UIKit
 
-/// Builds edit timelines from a production. Tracks exactly how much of the cut is genuine live-action footage.
+/// Builds edit timelines from a production. Tracks exactly how much of the cut is genuine live-action footage
+/// and how much is rendered on the virtual stage — the two are never conflated.
 enum CutAssembler {
     struct Assembly {
         var timeline: Timeline
         var liveActionShots = 0
+        var renderedShots = 0
         var previewShots = 0
         var missingShots = 0
         var report: String {
-            let total = liveActionShots + previewShots + missingShots
+            let total = liveActionShots + renderedShots + previewShots + missingShots
             if total == 0 { return "No shots planned." }
-            if previewShots == 0 && missingShots == 0 { return "COMPLETE: all \(liveActionShots) shots are approved live-action footage." }
-            return "INCOMPLETE: \(liveActionShots)/\(total) shots are live-action footage; \(previewShots) motion preview(s), \(missingShots) not yet filmed (slates)."
+            if previewShots == 0 && missingShots == 0 && renderedShots == 0 { return "COMPLETE: all \(liveActionShots) shots are approved live-action footage." }
+            if previewShots == 0 && missingShots == 0 {
+                return "COMPLETE (VIRTUAL PRODUCTION): all \(total) shots covered — \(liveActionShots) live-action, \(renderedShots) rendered on the ZMF virtual stage (2.5D performers + generated/CGI sets; not photoreal filmed footage)."
+            }
+            return "INCOMPLETE: \(liveActionShots) live-action + \(renderedShots) virtual-production of \(total) shots; \(previewShots) motion preview(s), \(missingShots) not yet filmed (slates)."
         }
-        var isComplete: Bool { previewShots == 0 && missingShots == 0 && liveActionShots > 0 }
+        var isComplete: Bool { previewShots == 0 && missingShots == 0 && liveActionShots + renderedShots > 0 }
+        var isCompleteLiveAction: Bool { isComplete && renderedShots == 0 }
+    }
+
+    /// The take a cut uses for a shot: approved take first, then the newest virtual-production render.
+    static func coverage(for shot: Shot) -> Take? {
+        if let t = shot.approvedTake, t.kind.coversShot { return t }
+        return shot.takes.filter { $0.kind == .virtualProduction }.max { $0.number < $1.number }
     }
 
     @MainActor
@@ -37,11 +49,11 @@ enum CutAssembler {
             }
             for scene in ep.sortedScenes {
                 for shot in scene.sortedShots {
-                    if let take = shot.approvedTake, take.kind.isLiveAction {
+                    if let take = coverage(for: shot) {
                         a.timeline.clips.append(TimelineClip(file: take.mediaFile, sourceStart: take.inPoint,
                                                              duration: take.outPoint > take.inPoint ? take.outPoint - take.inPoint : shot.intendedSeconds,
                                                              label: shot.code, kind: take.mediaKind, subtitle: shot.dialogue.isEmpty ? nil : shot.dialogue))
-                        a.liveActionShots += 1
+                        if take.kind.isLiveAction { a.liveActionShots += 1 } else { a.renderedShots += 1 }
                     } else if let take = shot.takes.first(where: { $0.kind == .motionPreview }) {
                         a.timeline.clips.append(TimelineClip(file: take.mediaFile, duration: shot.intendedSeconds, label: shot.code, kind: take.mediaKind, subtitle: shot.dialogue.isEmpty ? nil : shot.dialogue))
                         a.previewShots += 1
@@ -75,7 +87,7 @@ enum TrailerDirector {
         let lines = custom ?? [p.logline.isEmpty ? taglines[0] : p.logline, taglines[1], taglines[2]]
 
         let candidates = p.allShots.compactMap { shot -> (Shot, Take)? in
-            guard let t = shot.approvedTake, t.kind.isLiveAction else { return nil }
+            guard let t = CutAssembler.coverage(for: shot) else { return nil }
             return (shot, t)
         }
         func priority(_ s: Shot) -> Int {
@@ -98,7 +110,7 @@ enum TrailerDirector {
             a.timeline.clips.append(TimelineClip(file: take.mediaFile, sourceStart: take.inPoint, duration: d, label: shot.code, kind: take.mediaKind, dipToBlack: used % 3 == 2))
             remaining -= d
             used += 1
-            a.liveActionShots += 1
+            if take.kind.isLiveAction { a.liveActionShots += 1 } else { a.renderedShots += 1 }
             if used % 3 == 0, lineIndex < lines.count - 1 {
                 let url = try await TitleRenderer.renderCard(.init(lines: [lines[lineIndex]], seconds: 2.5), size: size)
                 a.timeline.clips.append(TimelineClip(file: url.path, isAbsolute: true, duration: 2.5, label: "Tagline", kind: "Title"))

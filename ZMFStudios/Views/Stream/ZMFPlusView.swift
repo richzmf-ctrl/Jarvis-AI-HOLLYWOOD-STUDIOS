@@ -111,6 +111,9 @@ struct StreamDetailView: View {
                     if !production.finalCutIsComplete && production.finalCutFile != nil {
                         StatusPill(text: "Work-in-progress cut: contains previews or unfilmed slates", color: ZMF.warning)
                     }
+                    if production.finalCutReport.contains("VIRTUAL PRODUCTION") {
+                        StatusPill(text: "Virtual production: rendered performers & sets — not live-action footage", color: ZMF.gold)
+                    }
                     HStack {
                         Button { play(production.finalCutFile, resume: true) } label: { Label(production.watchProgress > 0.02 ? "Resume" : "Play", systemImage: "play.fill") }
                             .buttonStyle(GoldButtonStyle()).disabled(production.finalCutFile == nil)

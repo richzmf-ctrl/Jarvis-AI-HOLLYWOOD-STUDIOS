@@ -12,6 +12,10 @@ enum EngineCategory: String, CaseIterable, Identifiable, Codable {
     case videoToVideo = "H. Video-to-Video"
     case compositing = "I. Compositing"
     case enhancement = "J. Frame Enhancement"
+    case virtualProduction = "K. Virtual Production Filming"
+    case cgi = "L. CGI Sets (3D)"
+    case vfx = "M. Visual Effects"
+    case soundEffects = "N. Sound Effects"
     case speechSynthesis = "Speech Synthesis"
     case voiceCloning = "Reference-Conditioned Voice"
     case speechRecognition = "Speech Recognition"
@@ -166,7 +170,7 @@ final class ModelRegistry {
                   alternative: "Use approved reference photos directly as stills."),
             .init(category: .imageToVideo, status: .unavailable, engine: "—",
                   explanation: "No image-to-video model has been verified to run within iPhone 16 Pro memory (8 GB) and thermal limits. ZMF will not fake it.",
-                  alternative: "Clearly labelled Motion Preview (camera move over a still) for animatics; real footage via camera capture or import."),
+                  alternative: "Virtual Production (K) films shots with your cast on generated/CGI sets as labelled 2.5D renders; Motion Preview for animatics; real footage via camera or import."),
             .init(category: .textToVideo, status: .unavailable, engine: "—",
                   explanation: "Photorealistic text-to-video at the quality of your reference trailer currently needs data-centre GPUs. Not possible on-device today.",
                   alternative: "Film or import live-action footage; J.A.R.V.I.S. plans, edits, grades, mixes and assembles it."),
@@ -174,13 +178,25 @@ final class ModelRegistry {
                   explanation: "Pose extraction from reference video works (Vision). Pose-conditioned generation needs a ControlNet Core ML model; not wired in V0.1.0.",
                   alternative: "Motion references are stored for the stunt-double profile."),
             .init(category: .facialPerformance, status: .unavailable, engine: "—", explanation: "No verified on-device facial reenactment model.", alternative: "Film the performance."),
-            .init(category: .lipSync, status: .unavailable, engine: "—", explanation: "No verified on-device lip-sync model.", alternative: "Record dialogue on set; ADR replaces audio, not mouth movement."),
+            .init(category: .lipSync, status: .unavailable, engine: "—", explanation: "No verified on-device photoreal lip-sync model.", alternative: "Virtual Production animates the performer's mouth from the dialogue's loudness (2.5D puppet, labelled). Or record dialogue on set."),
             .init(category: .videoToVideo, status: .available, engine: "Core Image grading pipeline",
                   explanation: "Real footage transformation: colour grade, LUT-style looks, exposure, reframing, letterboxing. Not generative restyling.",
                   alternative: "—"),
             .init(category: .compositing, status: .available, engine: "AVFoundation + Core Image", explanation: "Titles, credits, subtitles, letterbox, multi-track audio.", alternative: "—"),
             .init(category: .enhancement, status: .available, engine: "Core Image (Lanczos + sharpen)",
                   explanation: "Upscaling is labelled as upscaled; it never claims native resolution.", alternative: "—"),
+            .init(category: .virtualProduction, status: .available, engine: "ZMF Virtual Stage (Vision + Core Image + AVFoundation)",
+                  explanation: "Films a planned shot with the characters in it: each performer's approved reference is matted with on-device person segmentation, staged by shot type, given breathing/sway and dialogue-driven mouth movement, lit to match the set, moved with a 2.5D camera and mixed with dialogue, ambience and SFX. Real H.264 video, always labelled 'Virtual Production Render' — never counted as live-action footage. It is not photoreal generated video: bodies do not walk, swim or act.",
+                  alternative: "Film or import live-action footage for full performances."),
+            .init(category: .cgi, status: CGISetBuilder.isAvailable ? .available : .unavailable, engine: "SceneKit on Metal",
+                  explanation: "Procedural 3D sets (pool, Christmas living room, night street, stadium, space station, fantasy portal, forest, underwater) with PBR materials, lights, shadows, bloom, fog and particle systems — rendered frame by frame on the GPU. Stylised CGI, not photoreal.",
+                  alternative: "Generated location plates from the image model."),
+            .init(category: .vfx, status: .available, engine: "Core Image + Core Graphics + Vision",
+                  explanation: "Rain, snow, sparks, embers, magic particles, bubbles, underwater caustics, fog, dust, lightning, explosion flash, lens flare, light leak, film burn, camera shake, hologram glitch, night vision; green-screen keying, person-segmentation background replacement and slow motion on real footage.",
+                  alternative: "—"),
+            .init(category: .soundEffects, status: .available, engine: "Procedural synthesis (Accelerate)",
+                  explanation: "Whoosh, impact, punch, splash, explosion, thunder, magic shimmer, riser, heartbeat, laser, sword clash, glass break, engine, portal hum, crowd cheer, whistle, race beep, body fall — synthesised from oscillators and noise, free forever.",
+                  alternative: "Import licensed SFX."),
             .init(category: .speechSynthesis, status: .available, engine: "iOS on-device voices (AVSpeechSynthesizer)",
                   explanation: "Offline table reads and temp dialogue. Install Enhanced/Premium voices in iOS Settings › Accessibility › Spoken Content.",
                   alternative: "Record the actor."),

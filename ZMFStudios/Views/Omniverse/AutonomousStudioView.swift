@@ -6,6 +6,7 @@ struct AutonomousStudioView: View {
     @Environment(JarvisDirector.self) private var jarvis
     @Query(sort: \RenderJob.createdAt, order: .reverse) private var jobs: [RenderJob]
     @State private var studio = AutonomousStudio.shared
+    @AppStorage(AutonomousStudio.virtualShotsKey) private var virtualShots = 4
 
     var body: some View {
         let autoJobs = jobs.filter { $0.kind == "autonomous" }
@@ -36,6 +37,7 @@ struct AutonomousStudioView: View {
                 Stepper(String(format: "Storage limit: %.0f GB", studio.settings.maxStorageGB), value: $studio.settings.maxStorageGB, in: 1...200, step: 1)
                 Stepper("Productions per phase: \(studio.settings.maxProductionsPerPhase)", value: $studio.settings.maxProductionsPerPhase, in: 1...50)
                 Stepper("Storyboard frames per production: \(studio.settings.storyboardFramesPerProduction)", value: $studio.settings.storyboardFramesPerProduction, in: 0...60)
+                Stepper("Virtual-production shots per production: \(virtualShots)", value: $virtualShots, in: 0...40)
                 VStack(alignment: .leading) {
                     Text("Minimum measured quality: \(Int(studio.settings.minimumQuality * 100))%")
                     Slider(value: $studio.settings.minimumQuality, in: 0.3...0.9)

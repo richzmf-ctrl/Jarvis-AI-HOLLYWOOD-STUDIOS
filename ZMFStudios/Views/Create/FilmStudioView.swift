@@ -193,7 +193,7 @@ struct FilmStudioView: View {
     // MARK: Screenplay
 
     @ViewBuilder private var screenplayForm: some View {
-        Section("Screenplay → movie") {
+        Section {
             if let p = production {
                 let shots = p.allShots
                 let covered = shots.filter { s in s.takes.contains { $0.kind.coversShot } }.count
@@ -209,6 +209,8 @@ struct FilmStudioView: View {
                 Text("Pick a production with a screenplay above.").foregroundStyle(ZMF.muted)
             }
             Toggle("Automatically film every new screenplay", isOn: $autoFilm)
+        } header: {
+            Text("Screenplay → movie")
         } footer: {
             Text("Shots that already have live-action or rendered takes are kept. Characters keep their actors in every shot; consent is checked for each one.")
         }
